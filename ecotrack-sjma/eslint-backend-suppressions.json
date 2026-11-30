@@ -1,0 +1,232 @@
+{
+  "services/api-gateway/src/index.js": {
+    "no-unused-vars": {
+      "count": 6
+    }
+  },
+  "services/service-analytics/src/index.js": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "services/service-analytics/src/middleware/cacheMiddleware.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-analytics/src/middleware/errorHandler.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-analytics/src/repositories/predictionRepository.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-analytics/src/routes/aggregationRoutes.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "services/service-analytics/src/routes/mlRoutes.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-analytics/src/services/anomalyService.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-analytics/src/services/chartService.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-analytics/src/services/emailService.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "services/service-analytics/src/services/predictionService.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "services/service-analytics/src/services/websocketService.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-containers/src/controllers/container-controller.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "services/service-containers/src/db/database-config.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-containers/src/middleware/error-handler.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-gamifications/src/config/env.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-gamifications/src/controllers/badgesController.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-gamifications/src/middleware/errorHandler.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-gamifications/src/repositories/badges.repository.js": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "services/service-gamifications/src/repositories/defis.repository.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "services/service-gamifications/src/repositories/notifications.repository.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "services/service-gamifications/src/routes/defis.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "services/service-gamifications/src/routes/notifications.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "services/service-iot/src/config/config.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-iot/src/middleware/error-handler.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-iot/src/mqtt/mqtt-broker.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-iot/src/routes/iot.route.js": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "services/service-iot/src/services/cacheService.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-routes/src/controllers/export-controller.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "services/service-routes/src/di.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-routes/src/middleware/error-handler.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-routes/src/repositories/tournee-repository.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-users/src/config/database.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-users/src/config/env.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "services/service-users/src/controllers/mfaController.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "services/service-users/src/controllers/sessionController.js": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "services/service-users/src/middleware/auth.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-users/src/middleware/errorHandler.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-users/src/repositories/audit.repository.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-users/src/repositories/auth.repository.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-users/src/repositories/gdprRepository.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-users/src/services/authService.js": {
+    "no-unused-vars": {
+      "count": 7
+    }
+  },
+  "services/service-users/src/services/avatarService.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-users/src/services/emailTemplates.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-users/src/services/permissionsService.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/service-users/src/utils/jwt.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  }
+}

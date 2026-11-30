@@ -187,16 +187,6 @@ class ContainerServices {
   /**
    * Compte le nombre de conteneurs
    */
-  async countContainers() {
-    const cacheKey = 'containers:count';
-    const result = await cacheService.getOrSet(
-      cacheKey,
-      () => this.repository.countContainers(),
-      CONTAINER_TTL
-    );
-    
-    return result.data;
-  }
   async countContainers(filters = {}) {
     return this.repository.countContainers(filters);
   }

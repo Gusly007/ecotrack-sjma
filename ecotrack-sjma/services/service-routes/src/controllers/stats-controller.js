@@ -33,20 +33,6 @@ class StatsController {
     }
   }
 
-  async getAgentStats(req, res, next) {
-    try {
-      const agentId = parseInt(req.headers['x-user-id'], 10);
-      if (!agentId) {
-        return res.status(400).json(ApiResponse.error(400, 'Identifiant agent manquant'));
-      }
-      const { period } = req.query; // 'jour' | 'semaine' | 'mois' (default: mois)
-      const data = await this.service.getAgentStats(agentId, period);
-      return res.status(200).json(ApiResponse.success(data, 'Statistiques agent'));
-    } catch (err) {
-      next(err);
-    }
-  }
-
   async getCollecteStats(req, res, next) {
     try {
       const { date_debut, date_fin, id_zone } = req.query;
