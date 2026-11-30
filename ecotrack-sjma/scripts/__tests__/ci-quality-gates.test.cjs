@@ -19,7 +19,7 @@ function blockingStep(jobName, match) {
   return step;
 }
 
-for (const [job, command] of [['test-routes-unit', 'npm run test:coverage'], ['test-routes-e2e', 'npm run test:e2e']]) {
+for (const [job, command] of [['test-routes-unit', 'npm run test:unit:coverage'], ['test-routes-e2e', 'npm run test:e2e']]) {
   test(`un échec de ${job} remonte au workflow`, () => {
     blockingStep(job, step => step.run?.trim() === command);
   });
@@ -31,8 +31,8 @@ test('les alertes du scan ZAP font échouer le job DAST', () => {
 });
 
 for (const [scope, job, cwd, filename, extraArgs] of [
-  ['backend', 'lint', app, 'services/service-routes/src/probe.js', ['--config', 'eslint.backend.config.cjs']],
-  ['Agent', 'test-frontend', frontend, 'src/pages/mobile/agent/probe.jsx', []],
+  ['backend', 'lint', app, 'services/service-routes/src/probe.js', ['--config', 'eslint.backend.config.cjs', '--suppressions-location', 'eslint-backend-suppressions.json']],
+  ['Agent', 'lint-mobile', frontend, 'src/pages/mobile/agent/probe.jsx', []],
 ]) {
   test(`ESLint ${scope} accepte un fichier valide et rejette une référence inconnue`, () => {
     const step = blockingStep(job, step => step.run?.includes('eslint') &&
@@ -47,3 +47,16 @@ for (const [scope, job, cwd, filename, extraArgs] of [
     assert.match(invalid.stdout, /no-undef/);
   });
 }
+
+test('le contrôle final exige la réussite des paliers sans dépendre des images Docker génériques', () => {
+  const gate = jobs['scrum13-gate'];
+  assert.deepEqual([...gate.needs].sort(), [
+    'ci-contracts', 'lint', 'lint-mobile', 'security-dast',
+    'test-routes-e2e', 'test-routes-integration', 'test-routes-unit',
+  ]);
+  assert.match(gate.if, /always\(\)/);
+  assert.match(gate.steps[0].run, /all\(\.\[\]; \.result == "success"\)/);
+  for (const name of ['security-dast', 'test-routes-integration', 'ci-contracts']) {
+    assert.deepEqual(jobs[name].needs, ['lint', 'lint-mobile', 'test-routes-unit']);
+  }
+});
