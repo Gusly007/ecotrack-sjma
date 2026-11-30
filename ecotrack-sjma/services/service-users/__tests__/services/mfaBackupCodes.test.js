@@ -6,11 +6,11 @@
 const mockRepository = {
   consumeMfaBackupCode: jest.fn(),
   updateMfaSettings: jest.fn(),
+  updateMfaBackupCodes: jest.fn(),
   createActivationCode: jest.fn(),
   findActivationByEmailAndCode: jest.fn(),
   findActiveActivationByEmail: jest.fn(),
-  deleteActivationByEmail: jest.fn(),
-  resetMfaForRecovery: jest.fn(),
+  consumeMfaRecoveryCode: jest.fn(),
 };
 jest.mock('../../src/repositories/auth.repository.js', () => ({
   __esModule: true,
@@ -22,7 +22,8 @@ jest.mock('../../src/repositories/auth.repository.js', () => ({
 import speakeasy from 'speakeasy';
 import {
   verifyMfaCode,
-  regenerateBackupCodes,
+  generateBackupCodes,
+  persistBackupCodes,
   createRecoveryCode,
   verifyRecoveryCode,
 } from '../../src/services/mfaService.js';
@@ -67,24 +68,28 @@ describe('verifyMfaCode / codes de secours', () => {
   });
 });
 
-describe('regenerateBackupCodes', () => {
+describe('codes de secours', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockRepository.updateMfaSettings.mockResolvedValue(undefined);
+    mockRepository.updateMfaBackupCodes.mockResolvedValue(true);
   });
 
-  it('génère 10 codes à 8 caractères et les persiste (sans toucher TOTP)', async () => {
-    const codes = await regenerateBackupCodes(7);
+  it('génère 10 codes à 8 caractères sans les persister avant envoi', () => {
+    const codes = generateBackupCodes();
 
     expect(codes).toHaveLength(10);
     codes.forEach((c) => expect(c).toMatch(/^[0-9A-F]{8}$/));
-    expect(mockRepository.updateMfaSettings).toHaveBeenCalledTimes(1);
-    const [userId, settings] = mockRepository.updateMfaSettings.mock.calls[0];
+    expect(mockRepository.updateMfaBackupCodes).not.toHaveBeenCalled();
+  });
+
+  it('ne persiste le nouveau jeu qu’après acceptation de l’email', async () => {
+    const codes = generateBackupCodes();
+    await persistBackupCodes(7, codes);
+
+    expect(mockRepository.updateMfaBackupCodes).toHaveBeenCalledTimes(1);
+    const [userId, savedCodes] = mockRepository.updateMfaBackupCodes.mock.calls[0];
     expect(userId).toBe(7);
-    // Seuls les backup_codes sont écrits : mfa_enabled / totp_secret préservés.
-    expect(settings).not.toHaveProperty('mfa_enabled');
-    expect(settings).not.toHaveProperty('totp_secret');
-    expect(JSON.parse(settings.backup_codes)).toEqual(codes);
+    expect(savedCodes).toEqual(codes);
   });
 });
 
@@ -92,9 +97,8 @@ describe('récupération MFA par code email', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockRepository.createActivationCode.mockResolvedValue({ email: 'u@test.com' });
-    mockRepository.deleteActivationByEmail.mockResolvedValue(undefined);
-    mockRepository.resetMfaForRecovery.mockResolvedValue({ id_utilisateur: 7 });
     mockRepository.findActiveActivationByEmail.mockResolvedValue(undefined);
+    mockRepository.consumeMfaRecoveryCode.mockResolvedValue(false);
   });
 
   it('crée un code à 6 chiffres avec expiration', async () => {
@@ -103,11 +107,13 @@ describe('récupération MFA par code email', () => {
     expect(reused).toBe(false);
     expect(code).toMatch(/^\d{6}$/);
     expect(mockRepository.createActivationCode).toHaveBeenCalledTimes(1);
-    const [email, storedCode, expiresAt] = mockRepository.createActivationCode.mock.calls[0];
+    const [email, storedCode, expiresAt, purpose] = mockRepository.createActivationCode.mock.calls[0];
     expect(email).toBe('u@test.com');
     expect(storedCode).toBe(code);
     expect(expiresAt instanceof Date).toBe(true);
     expect(expiresAt.getTime()).toBeGreaterThan(Date.now());
+    expect(purpose).toBe('mfa_recovery');
+    expect(mockRepository.findActiveActivationByEmail).toHaveBeenCalledWith('u@test.com', 'mfa_recovery');
   });
 
   it("réutilise un code valide existant sans en générer un nouveau", async () => {
@@ -122,26 +128,22 @@ describe('récupération MFA par code email', () => {
     expect(reused).toBe(true);
     expect(code).toBe('654321');
     expect(mockRepository.createActivationCode).not.toHaveBeenCalled();
+    expect(mockRepository.findActiveActivationByEmail).toHaveBeenCalledWith('u@test.com', 'mfa_recovery');
   });
 
   it('rejette un code inconnu sans réinitialiser le MFA', async () => {
-    mockRepository.findActivationByEmailAndCode.mockResolvedValue(undefined);
-
     const ok = await verifyRecoveryCode(7, 'u@test.com', '000000');
 
     expect(ok).toBe(false);
-    expect(mockRepository.resetMfaForRecovery).not.toHaveBeenCalled();
-    expect(mockRepository.deleteActivationByEmail).not.toHaveBeenCalled();
+    expect(mockRepository.consumeMfaRecoveryCode).toHaveBeenCalledWith(7, 'u@test.com', '000000');
   });
 
   it('accepte un code valide, le consomme et réinitialise le MFA', async () => {
-    mockRepository.findActivationByEmailAndCode.mockResolvedValue({ email: 'u@test.com', expires_at: new Date() });
+    mockRepository.consumeMfaRecoveryCode.mockResolvedValue(true);
 
     const ok = await verifyRecoveryCode(7, 'u@test.com', '123456');
 
     expect(ok).toBe(true);
-    expect(mockRepository.findActivationByEmailAndCode).toHaveBeenCalledWith('u@test.com', '123456');
-    expect(mockRepository.deleteActivationByEmail).toHaveBeenCalledWith('u@test.com');
-    expect(mockRepository.resetMfaForRecovery).toHaveBeenCalledWith(7);
+    expect(mockRepository.consumeMfaRecoveryCode).toHaveBeenCalledWith(7, 'u@test.com', '123456');
   });
 });

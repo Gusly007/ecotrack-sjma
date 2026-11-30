@@ -12,11 +12,14 @@ import logger from '../utils/logger.js';
  * doit pas faire échouer l'activation (les codes restent affichés une fois).
  */
 const emailBackupCodes = async (email, backupCodes) => {
-  if (!email || !Array.isArray(backupCodes) || backupCodes.length === 0) return;
+  if (!email || !Array.isArray(backupCodes) || backupCodes.length === 0) {
+    return { success: false };
+  }
   try {
-    await sendMfaBackupCodesEmail(email, backupCodes);
+    return await sendMfaBackupCodesEmail(email, backupCodes);
   } catch (err) {
     logger.warn('[MFA] Échec envoi email codes de secours');
+    return { success: false };
   }
 };
 
@@ -161,17 +164,17 @@ export const requestRecovery = async (req, res, next) => {
     if (!user) return res.status(404).json({ error: 'Utilisateur non trouvé' });
 
     const { code, reused } = await mfaService.createRecoveryCode(user.email);
-    if (!reused) {
-      try {
-        await sendMfaRecoveryCodeEmail(user.email, code);
-      } catch (err) {
-        logger.warn('[MFA] Échec envoi email code de récupération');
-      }
+    const emailResult = await sendMfaRecoveryCodeEmail(user.email, code);
+    if (!emailResult?.success) {
+      logger.warn('[MFA] Échec envoi email code de récupération');
+      return res.status(502).json({
+        error: "Envoi de l'email impossible. Réessayez pour recevoir le code."
+      });
     }
 
     res.json({
       message: reused
-        ? 'Un code de récupération valide a déjà été envoyé par email. Utilisez le dernier mail reçu.'
+        ? 'Le code de récupération valide a été renvoyé par email.'
         : 'Un code de récupération a été envoyé par email.',
       reused,
       expiresInMinutes: Math.round(mfaService.MFA_RECOVERY_TTL_MS / 60000)
@@ -225,8 +228,14 @@ export const resendBackupCodes = async (req, res, next) => {
       return res.status(400).json({ error: 'MFA non activé' });
     }
 
-    const backupCodes = await mfaService.regenerateBackupCodes(userId);
-    await emailBackupCodes(user.email, backupCodes);
+    const backupCodes = mfaService.generateBackupCodes();
+    const emailResult = await emailBackupCodes(user.email, backupCodes);
+    if (!emailResult?.success) {
+      return res.status(502).json({
+        error: "Envoi de l'email impossible. Vos anciens codes de secours restent valides."
+      });
+    }
+    await mfaService.persistBackupCodes(userId, backupCodes);
 
     res.json({ message: 'De nouveaux codes de secours ont été envoyés par email.' });
   } catch (err) { next(err); }

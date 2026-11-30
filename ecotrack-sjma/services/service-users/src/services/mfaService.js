@@ -129,19 +129,19 @@ export const saveSetupSecret = async (userId, secret) => {
 };
 
 /**
- * Régénère un jeu de codes de secours neufs pour un compte MFA déjà activé et
- * le persiste. Les anciens codes sont remplacés (usage unique, non conservés).
- * @param {number} userId
- * @returns {Promise<string[]>} nouveaux codes en clair (à envoyer par email)
+ * Génère un jeu de codes de secours sans remplacer les codes encore valides.
+ * La persistance se fait seulement après acceptation de l'email par SMTP.
+ * @returns {string[]}
  */
-export const regenerateBackupCodes = async (userId) => {
-  const backupCodes = Array.from({ length: 10 }, () =>
+export const generateBackupCodes = () => Array.from({ length: 10 }, () =>
     crypto.randomBytes(4).toString('hex').toUpperCase()
   );
-  await AuthRepository.updateMfaSettings(userId, {
-    backup_codes: JSON.stringify(backupCodes)
-  });
-  return backupCodes;
+
+export const persistBackupCodes = async (userId, backupCodes) => {
+  const updated = await AuthRepository.updateMfaBackupCodes(userId, backupCodes);
+  if (!updated) {
+    throw Object.assign(new Error('MFA désactivé ou utilisateur indisponible.'), { status: 409 });
+  }
 };
 
 // Durée de validité du code de récupération MFA envoyé par email.
@@ -149,8 +149,8 @@ export const MFA_RECOVERY_TTL_MS = 10 * 60 * 1000;
 
 /**
  * Génère un code de récupération MFA à 6 chiffres, le stocke (avec expiration)
- * et renvoie le code en clair. Réutilise la table account_activation_codes,
- * indexée par email : un nouveau code écrase le précédent.
+ * et renvoie le code en clair. Le code est stocké avec l'usage mfa_recovery,
+ * séparément d'un éventuel code d'activation citoyen.
  *
  * Si un code valide existe déjà pour cet email, il est RÉUTILISÉ (pas de
  * nouveau code ni de nouveau mail), pour éviter d'invalider un code déjà reçu
@@ -159,14 +159,14 @@ export const MFA_RECOVERY_TTL_MS = 10 * 60 * 1000;
  * @returns {Promise<{ code: string, reused: boolean }>}
  */
 export const createRecoveryCode = async (email) => {
-  const existing = await AuthRepository.findActiveActivationByEmail(email);
+  const existing = await AuthRepository.findActiveActivationByEmail(email, 'mfa_recovery');
   if (existing?.code) {
     return { code: existing.code, reused: true };
   }
 
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   const expiresAt = new Date(Date.now() + MFA_RECOVERY_TTL_MS);
-  await AuthRepository.createActivationCode(email, code, expiresAt);
+  await AuthRepository.createActivationCode(email, code, expiresAt, 'mfa_recovery');
   return { code, reused: false };
 };
 
@@ -180,11 +180,7 @@ export const createRecoveryCode = async (email) => {
  * @returns {Promise<boolean>} true si le code était valide (MFA réinitialisé)
  */
 export const verifyRecoveryCode = async (userId, email, code) => {
-  const row = await AuthRepository.findActivationByEmailAndCode(email, String(code).trim());
-  if (!row) return false;
-  await AuthRepository.deleteActivationByEmail(email);
-  await AuthRepository.resetMfaForRecovery(userId);
-  return true;
+  return AuthRepository.consumeMfaRecoveryCode(userId, email, String(code).trim());
 };
 
 /**

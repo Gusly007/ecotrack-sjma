@@ -2,6 +2,7 @@ import { AuthRepository } from '../../src/repositories/auth.repository.js';
 
 jest.mock('../../src/config/database.js', () => ({
   query: jest.fn(),
+  connect: jest.fn(),
 }));
 
 import pool from '../../src/config/database.js';
@@ -127,5 +128,78 @@ describe('AuthRepository', () => {
     expect(sql).toContain('totp_secret = $2');
     expect(sql).toContain('backup_codes = $3');
     expect(params).toEqual([true, 'S', '[]', 5]);
+  });
+
+  it('scinde les codes par usage pour permettre activation et récupération MFA simultanément', async () => {
+    pool.query.mockResolvedValue({ rows: [{ email: 'u@test.com' }] });
+
+    await AuthRepository.createActivationCode('u@test.com', '123456', new Date(), 'mfa_recovery');
+
+    const [sql, params] = pool.query.mock.calls[0];
+    expect(sql).toContain('(email, code, expires_at, purpose)');
+    expect(sql).toContain('ON CONFLICT (email, purpose)');
+    expect(params).toEqual(['u@test.com', '123456', expect.any(Date), 'mfa_recovery']);
+  });
+
+  it('consomme le code et réinitialise le MFA dans la même transaction', async () => {
+    const client = { query: jest.fn(), release: jest.fn() };
+    pool.connect.mockResolvedValue(client);
+    client.query
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({ rowCount: 1, rows: [{ email: 'u@test.com' }] })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [{ id_utilisateur: 7 }] })
+      .mockResolvedValueOnce({});
+
+    await expect(AuthRepository.consumeMfaRecoveryCode(7, 'u@test.com', '123456'))
+      .resolves.toBe(true);
+
+    const [deleteSql, deleteParams] = client.query.mock.calls[1];
+    expect(deleteSql).toContain("activation.purpose = 'mfa_recovery'");
+    expect(deleteSql).toContain('activation.expires_at > NOW()');
+    expect(deleteSql).toContain('user_account.id_utilisateur = $1');
+    expect(deleteParams).toEqual([7, 'u@test.com', '123456']);
+    expect(client.query.mock.calls.map(([sql]) => sql)).toEqual([
+      'BEGIN',
+      deleteSql,
+      expect.stringContaining('SET mfa_enabled = FALSE'),
+      'COMMIT',
+    ]);
+    expect(client.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('ne réinitialise pas le MFA quand le DELETE atomique ne consomme aucun code', async () => {
+    const client = { query: jest.fn(), release: jest.fn() };
+    pool.connect.mockResolvedValue(client);
+    client.query
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({ rowCount: 0, rows: [] })
+      .mockResolvedValueOnce({});
+
+    await expect(AuthRepository.consumeMfaRecoveryCode(7, 'u@test.com', '123456'))
+      .resolves.toBe(false);
+
+    expect(client.query.mock.calls.map(([sql]) => sql)).toEqual(['BEGIN', expect.any(String), 'ROLLBACK']);
+    expect(client.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('annule la consommation si la réinitialisation MFA échoue', async () => {
+    const client = { query: jest.fn(), release: jest.fn() };
+    pool.connect.mockResolvedValue(client);
+    client.query
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({ rowCount: 1, rows: [{ email: 'u@test.com' }] })
+      .mockResolvedValueOnce({ rowCount: 0, rows: [] })
+      .mockResolvedValueOnce({});
+
+    await expect(AuthRepository.consumeMfaRecoveryCode(7, 'u@test.com', '123456'))
+      .rejects.toThrow('Impossible de réinitialiser le MFA');
+
+    expect(client.query.mock.calls.map(([sql]) => sql)).toEqual([
+      'BEGIN',
+      expect.any(String),
+      expect.stringContaining('SET mfa_enabled = FALSE'),
+      'ROLLBACK',
+    ]);
+    expect(client.release).toHaveBeenCalledTimes(1);
   });
 });
