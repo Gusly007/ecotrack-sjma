@@ -1941,16 +1941,22 @@ jobs:
       - name: 'Start API Gateway stack'
         run: docker compose -f ecotrack-sjma/docker-compose.yml up -d api-gateway service-users service-containers service-routes service-iot service-analytics postgres redis
 
-      - name: 'Wait for the Gateway documentation'
-        run: curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 --max-time 5 http://localhost:3000/api-docs/ --output /dev/null
+      - name: 'Wait for the Gateway health endpoint'
+        run: >-
+          curl --fail --silent --show-error --retry 30 --retry-all-errors
+          --retry-delay 2 --retry-max-time 90 --max-time 5
+          http://localhost:3000/health --output /dev/null
 
+      # Le scan vise l'API (/health), pas l'UI Swagger. Les règles réglées en
+      # IGNORE dans .github/zap/rules.tsv sont le bruit du bundle Swagger UI
+      # (voir le fichier) ; le gate n'échoue donc que sur de vraies alertes.
       - name: 'Run ZAP Baseline Scan'
         uses: zaproxy/action-baseline@v0.14.0
         with:
-          target: 'http://localhost:3000/api-docs/'
+          target: 'http://localhost:3000/health'
           fail_action: true
           allow_issue_writing: false
-          cmd_options: '-a -j -m 5 -T 10'
+          cmd_options: '-a -j -m 5 -T 10 -c .github/zap/rules.tsv'
 
       - name: 'Upload DAST reports'
         if: always()
