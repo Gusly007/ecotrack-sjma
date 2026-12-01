@@ -35,6 +35,9 @@ const initTransporter = async () => {
       greetingTimeout: 10000
     });
   } else {
+    if (!['development', 'test'].includes(env.nodeEnv)) {
+      throw new Error('Configuration SMTP incomplète.');
+    }
     logger.info('[Email] Utilisation de Ethereal (SMTP de test)');
     const testAccount = await nodemailer.createTestAccount();
     transporter = nodemailer.createTransport({
