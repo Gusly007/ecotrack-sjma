@@ -1,7 +1,7 @@
 # Propriétaires par défaut de tous les fichiers du dépôt.
-* @alirasouli561 @ghazalymoussa360-stack
+* @alirasouli561 @ghazalymoussa360-stack @sidibrahim-yahya @Gusly007
 
 # Garder ces règles après les règles générales : la dernière correspondance prévaut.
-/.github/ @alirasouli561 @ghazalymoussa360-stack
-/.github/workflows/ @alirasouli561 @ghazalymoussa360-stack
-/ecotrack-sjma/scripts/ @alirasouli561 @ghazalymoussa360-stack
+/.github/ @alirasouli561 @ghazalymoussa360-stack @sidibrahim-yahya @Gusly007
+/.github/workflows/ @alirasouli561 @ghazalymoussa360-stack @sidibrahim-yahya @Gusly007
+/ecotrack-sjma/scripts/ @alirasouli561 @ghazalymoussa360-stack @sidibrahim-yahya @Gusly007
