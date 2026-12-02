@@ -10,7 +10,9 @@ const candidates = [
 for (const p of candidates) {
   try {
     dotenv.config({ path: p });
-  } catch (_) {}
+  } catch {
+    // Le chemin suivant peut fournir la configuration locale.
+  }
 }
 
 const toInteger = (value, fallback) => {
