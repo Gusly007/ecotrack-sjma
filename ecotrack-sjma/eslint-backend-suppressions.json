@@ -169,11 +169,6 @@
       "count": 2
     }
   },
-  "services/service-users/src/controllers/mfaController.js": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
   "services/service-users/src/controllers/sessionController.js": {
     "no-unused-vars": {
       "count": 3
