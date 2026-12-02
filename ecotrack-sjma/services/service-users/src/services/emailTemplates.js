@@ -201,8 +201,7 @@ export const getMfaBackupCodesHtml = (backupCodes, appUrl) => {
 };
 
 // Template d'activation 6 chiffres pour le flow self-registration citoyen.
-// Isolé de getAdminCreatedUserHtml (qui sert l'onboarding ADMIN-créé avec
-// mot de passe temporaire — destiné à AGENT/GESTIONNAIRE/ADMIN).
+// Isolé de getAdminCreatedUserHtml (invitation des comptes créés par l'ADMIN).
 export const getCitoyenActivationCodeHtml = (prenom, code, appUrl) => {
   const escapedCode = escapeHtml(code);
   const escapedPrenom = escapeHtml(prenom || 'utilisateur');
@@ -313,19 +312,21 @@ export const getWelcomeHtml = (prenom, appUrl) => {
 `;
 };
 
-export const getAdminCreatedUserHtml = (prenom, nom, role, password, appUrl) => {
+// Invitation d'un compte créé par l'ADMIN. Volontairement sans mot de passe :
+// l'utilisateur choisit le sien depuis le lien à usage unique `activationUrl`.
+export const getAdminCreatedUserHtml = (prenom, nom, role, activationUrl, validityHours = 72) => {
   const escapedPrenom = escapeHtml(prenom);
   const escapedNom = escapeHtml(nom);
-  const escapedPassword = escapeHtml(password);
-  const escapedAppUrl = escapeHtml(appUrl);
+  const escapedActivationUrl = escapeHtml(activationUrl);
+  const escapedValidity = escapeHtml(String(validityHours));
   const roleLabels = {
     CITOYEN: 'Citoyen',
     AGENT: 'Agent de collecte',
     GESTIONNAIRE: 'Gestionnaire',
     ADMIN: 'Administrateur'
   };
-  const roleLabel = roleLabels[role] || role;
-  
+  const roleLabel = escapeHtml(roleLabels[role] || role);
+
   return `
     <!DOCTYPE html>
     <html>
@@ -353,22 +354,23 @@ export const getAdminCreatedUserHtml = (prenom, nom, role, password, appUrl) => 
                   <div style="background-color: #f5f5f5; padding: 20px; border-radius: 10px; margin: 20px 0;">
                     <p style="margin: 0 0 10px 0; color: #333; font-size: 16px;"><strong>Votre compte :</strong></p>
                     <p style="margin: 5px 0; color: #666; font-size: 14px;">• Rôle : <strong>${roleLabel}</strong></p>
-                    <p style="margin: 5px 0; color: #666; font-size: 14px;">• Email : ${escapedPrenom.toLowerCase()}.${escapedNom.toLowerCase()}@ecotrack.local</p>
                   </div>
-                  <div style="background-color: #fff3cd; padding: 20px; border-radius: 10px; margin: 20px 0; border-left: 4px solid #ffc107;">
-                    <p style="margin: 0 0 10px 0; color: #856404; font-size: 16px;"><strong>🔑 Mot de passe temporaire :</strong></p>
-                    <p style="margin: 0; color: #856404; font-size: 18px; font-family: monospace; letter-spacing: 2px;"><strong>${escapedPassword}</strong></p>
-                    <p style="margin: 10px 0 0 0; color: #856404; font-size: 13px;">Vous devrez changer ce mot de passe lors de votre première connexion.</p>
-                  </div>
+                  <p style="color: #666666; font-size: 16px; line-height: 1.6; margin: 0 0 20px 0;">
+                    Pour accéder à EcoTrack, choisissez votre mot de passe en cliquant sur le bouton ci-dessous.
+                  </p>
                   <table width="100%" cellpadding="0" cellspacing="0">
                     <tr>
                       <td align="center" style="padding: 30px 0;">
-                        <a href="${escapedAppUrl}/login" style="background-color: #4CAF50; color: #ffffff; padding: 15px 40px; text-decoration: none; border-radius: 25px; font-size: 16px; font-weight: 600; display: inline-block;">
-                          Se connecter
+                        <a href="${escapedActivationUrl}" style="background-color: #4CAF50; color: #ffffff; padding: 15px 40px; text-decoration: none; border-radius: 25px; font-size: 16px; font-weight: 600; display: inline-block;">
+                          Définir mon mot de passe
                         </a>
                       </td>
                     </tr>
                   </table>
+                  <p style="color: #999999; font-size: 14px; margin: 20px 0 0 0;">
+                    Ce lien est personnel, ne fonctionne qu'une fois et expire dans <strong>${escapedValidity} heures</strong>.
+                    S'il a expiré, utilisez « Mot de passe oublié » sur la page de connexion pour en recevoir un nouveau.
+                  </p>
                 </td>
               </tr>
               <tr>
