@@ -2557,14 +2557,11 @@ jobs:
       # login vers ghcr.io peut échouer en "EOF" sans impact sur la PR).
       - name: 'Log in to Container Registry'
         if: github.event_name != 'pull_request'
-        uses: nick-fields/retry@v3
+        uses: docker/login-action@v3
         with:
-          timeout_minutes: 3
-          max_attempts: 4
-          retry_wait_seconds: 15
-          command: >-
-            echo "${{ secrets.GITHUB_TOKEN }}" |
-            docker login ${{ env.REGISTRY }} --username ${{ github.actor }} --password-stdin
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       # Métadonnées pour le tag de l'image (sans effet si pas de push)
       - name: 'Extract metadata'
@@ -2594,18 +2591,14 @@ jobs:
 
       - name: 'Build and push Docker image'
         if: github.event_name != 'pull_request'
-        uses: nick-fields/retry@v3
+        uses: docker/build-push-action@v5
         with:
-          timeout_minutes: 20
-          max_attempts: 3
-          retry_wait_seconds: 20
-          command: >-
-            docker buildx build
-            --push
-            --cache-from type=gha
-            --cache-to type=gha,mode=max
-            --tag ${{ steps.meta.outputs.tags }}
-            ./ecotrack-sjma/services/${{ matrix.service }}
+          context: ./ecotrack-sjma/services/${{ matrix.service }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
   # =========================================================================
   # JOB 5: TEST DOCKER IMAGE - TOUS LES SERVICES
