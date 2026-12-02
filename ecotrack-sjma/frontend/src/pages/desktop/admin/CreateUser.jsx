@@ -21,15 +21,13 @@ export default function CreateUserPage() {
     nom: '',
     email: '',
     role: 'CITOYEN',
-    zones: [],
-    password: '',
-    generatePassword: true
+    zones: []
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [activationLink, setActivationLink] = useState('');
+  // Compte qui vient d'être créé : figé au succès, pour que les messages ne
+  // suivent pas le champ e-mail si l'ADMIN enchaîne avec un autre utilisateur.
+  const [created, setCreated] = useState(null);
 
   // Charger les zones depuis l'API
   useEffect(() => {
@@ -54,47 +52,28 @@ export default function CreateUserPage() {
     fetchZones();
   }, []);
 
-  const generatePassword = () => {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-    const special = '!@#$%^&*';
-    let password = '';
-    for (let i = 0; i < 10; i++) password += chars.charAt(Math.floor(Math.random() * chars.length));
-    password += special.charAt(Math.floor(Math.random() * special.length));
-    setFormData({ ...formData, password, generatePassword: true });
-  };
-
-  const handleManualPassword = () => {
-    setFormData({ ...formData, generatePassword: false });
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
-    setSuccess('');
-
-    if (!formData.password && formData.generatePassword) {
-      generatePassword();
-    }
+    setCreated(null);
 
     try {
+      // Pas de mot de passe : l'utilisateur choisit le sien depuis l'e-mail d'invitation.
       const userData = {
         nom: formData.nom,
         prenom: formData.prenom,
         email: formData.email,
-        password: formData.password,
         role: formData.role,
         zones: formData.zones
       };
 
-      console.log('Creating user with data:', userData);
-      
-      await userService.register(userData);
-      
-      const currentUrl = window.location.origin;
-      const link = `${currentUrl}/activate?email=${encodeURIComponent(formData.email)}&token=${encodeURIComponent(formData.password)}`;
-      setActivationLink(link);
-      setSuccess('Utilisateur créé avec succès !');
+      const result = await userService.register(userData);
+
+      setCreated({
+        email: result?.user?.email || userData.email,
+        invitationSent: result?.invitationSent !== false,
+      });
     } catch (err) {
       console.error('Error creating user:', err.response || err);
       if (err.response?.status === 409) {
@@ -117,51 +96,22 @@ export default function CreateUserPage() {
       </div>
 
       {error && <div className="error-alert">{error}</div>}
-      {success && (
+      {created && (
         <div className="success-alert">
-          <p>{success}</p>
-          {activationLink && (
-            <div className="activation-link-box">
-              <p className="link-label">Lien d'activation du compte:</p>
-              <div className="link-container">
-                <a 
-                  href={activationLink} 
-                  className="activation-link"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {activationLink}
-                </a>
+          {created.invitationSent ? (
+            <p>
+              Utilisateur créé. Un e-mail d'invitation a été envoyé à {created.email} pour
+              qu'il choisisse son mot de passe (lien valable 72 h).
+            </p>
+          ) : (
+            <>
+              <p>Utilisateur créé.</p>
+              <div className="warning-alert" role="alert">
+                <i className="fas fa-exclamation-triangle"></i> L'e-mail d'invitation n'a pas pu être envoyé.
+                Demandez à l'utilisateur d'utiliser « Mot de passe oublié » sur la page de connexion
+                avec l'adresse {created.email} : il recevra un lien pour choisir son mot de passe.
               </div>
-              <div className="activation-actions">
-                <button 
-                  type="button" 
-                  className="copy-btn"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(activationLink);
-                      alert('Lien copié !');
-                    } catch (err) {
-                      const textArea = document.createElement('textarea');
-                      textArea.value = activationLink;
-                      document.body.appendChild(textArea);
-                      textArea.select();
-                      document.execCommand('copy');
-                      document.body.removeChild(textArea);
-                      alert('Lien copié !');
-                    }
-                  }}
-                >
-                  <i className="fas fa-copy"></i> Copier le lien
-                </button>
-                <a
-                  href={`mailto:${encodeURIComponent(formData.email)}?subject=${encodeURIComponent('Activation de votre compte EcoTrack')}&body=${encodeURIComponent(`Bonjour,\r\n\r\nVotre compte EcoTrack a été créé.\r\n\r\nVotre mot de passe temporaire: ${formData.password}\r\n\r\nCliquez sur le lien suivant pour activer votre compte:\r\n${activationLink}\r\n\r\nCordialement,\r\nL'équipe EcoTrack`)}`}
-                  className="email-btn"
-                >
-                  <i className="fas fa-envelope"></i> Envoyer par email
-                </a>
-              </div>
-            </div>
+            </>
           )}
           <button 
             type="button" 
@@ -268,76 +218,31 @@ export default function CreateUserPage() {
 
         <div className="panel-grid" style={{ marginTop: '16px' }}>
           <div className="panel">
-            <h3><i className="fas fa-key" style={{ color: '#FF9800' }}></i> Mot de passe</h3>
-            <div className="password-buttons">
-              <button type="button" className="btn-primary" onClick={generatePassword}>
-                <i className="fas fa-magic"></i> Générer automatiquement
-              </button>
-              <button type="button" className="btn-outline" onClick={handleManualPassword}>
-                <i className="fas fa-keyboard"></i> Définir manuellement
-              </button>
-            </div>
-            
-            {!formData.generatePassword && (
-              <FormGroup label="Mot de passe">
-                <div className="password-field">
-                  <Input 
-                    type={showPassword ? "text" : "password"} 
-                    placeholder="Minimum 6 caractères"
-                    value={formData.password}
-                    onChange={(value) => setFormData({ ...formData, password: value })}
-                    required={!formData.generatePassword}
-                  />
-                  <button 
-                    type="button" 
-                    className="password-toggle"
-                    onClick={() => setShowPassword(!showPassword)}
-                  >
-                    <i className={`fas ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
-                  </button>
-                </div>
-              </FormGroup>
-            )}
-            
-            {formData.password && formData.generatePassword && (
-              <div className="generated-password">
-                <p>Mot de passe généré :</p>
-                <code>{formData.password}</code>
-                <p>L'utilisateur devra le changer à la première connexion</p>
-              </div>
-            )}
-          </div>
-
-          <div className="panel">
             <h3><i className="fas fa-envelope" style={{ color: '#9c27b0' }}></i> Invitation</h3>
-            
+
             {formData.email ? (
               <div className="invitation-info">
                 <p><i className="fas fa-paper-plane"></i> Un email d'invitation sera envoyé à :</p>
                 <p className="email-preview">{formData.email}</p>
                 <ul>
-                  <li>Lien d'activation du compte</li>
+                  <li>Lien personnel pour choisir son mot de passe</li>
+                  <li>Valable 72 h, utilisable une seule fois</li>
                 </ul>
-                {formData.password && (
-                  <div style={{ marginTop: '8px', padding: '8px', background: '#f5f5f5', borderRadius: '4px', fontSize: '11px' }}>
-                    <strong>Lien d'activation:</strong><br/>
-                    <code style={{ wordBreak: 'break-all' }}>
-                      {`${window.location.origin}/activate?email=${encodeURIComponent(formData.email)}&token=...`}
-                    </code>
-                  </div>
-                )}
+                <p className="helper-text" style={{ color: '#666', fontSize: '0.85rem' }}>
+                  Vous ne définissez pas de mot de passe : seul l'utilisateur le connaîtra.
+                </p>
               </div>
             ) : (
               <div className="invitation-info pending">
                 <p><i className="fas fa-exclamation-circle"></i> Veuillez entrer un email pour voir les détails de l'invitation</p>
               </div>
             )}
-            
-            <button type="submit" className="btn-primary submit-btn" disabled={loading || !formData.email || !formData.password}>
+
+            <button type="submit" className="btn-primary submit-btn" disabled={loading || !formData.email}>
               {loading ? (
                 <><i className="fas fa-spinner fa-spin"></i> Création en cours...</>
               ) : (
-                <><i className="fas fa-user-plus"></i> Créer l'utilisateur et envoyer l'activation</>
+                <><i className="fas fa-user-plus"></i> Créer l'utilisateur et envoyer l'invitation</>
               )}
             </button>
           </div>
