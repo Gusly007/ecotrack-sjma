@@ -9,18 +9,20 @@ import logger from '../utils/logger.js';
  */
 
 export const register = asyncHandler(async (req, res) => {
-  const { email, nom, prenom, password, role } = req.body;
+  // Pas de mot de passe : l'utilisateur choisit le sien via le lien d'invitation.
+  const { email, nom, prenom, role } = req.body;
 
-  if (!email || !nom || !prenom || !password) {
+  if (!email || !nom || !prenom) {
     return res.status(400).json({ error: 'Champs manquants' });
   }
 
-  const result = await authService.registerUser(email, nom, prenom, password, role);
+  const result = await authService.registerUser(email, nom, prenom, role);
 
   // Pas de jetons : le compte créé appartient à son futur titulaire, pas à l'admin appelant.
   res.status(201).json({
     message: 'Registration reussie',
-    user: result.user
+    user: result.user,
+    invitationSent: result.invitationSent
   });
 });
 
@@ -159,13 +161,14 @@ export const resetPassword = asyncHandler(async (req, res) => {
  * POST /auth/activate
  */
 export const activateAccount = asyncHandler(async (req, res) => {
-  const { email, token, newPassword } = req.body;
-  
-  if (!email || !token || !newPassword) {
-    return res.status(400).json({ error: 'Email, token et nouveau mot de passe requis' });
+  // Un éventuel `email` dans le corps est ignoré : le compte est celui du jeton.
+  const { token, newPassword } = req.body;
+
+  if (!token || !newPassword) {
+    return res.status(400).json({ error: 'Token et nouveau mot de passe requis' });
   }
-  
-  const result = await authService.activateAccount(email, token, newPassword);
+
+  const result = await authService.activateAccount(token, newPassword);
   res.json(result);
 });
 

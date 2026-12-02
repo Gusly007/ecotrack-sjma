@@ -24,12 +24,32 @@ describe('emailTemplates', () => {
   });
 
   it('builds admin-created template with mapped role labels', () => {
-    const htmlAdmin = getAdminCreatedUserHtml('Nora', 'Dupont', 'ADMIN', 'Temp123', appUrl);
-    const htmlCustom = getAdminCreatedUserHtml('Nora', 'Dupont', 'CUSTOM', 'Temp123', appUrl);
+    const activationUrl = `${appUrl}/activate?token=abc123`;
+    const htmlAdmin = getAdminCreatedUserHtml('Nora', 'Dupont', 'ADMIN', activationUrl, 72);
+    const htmlCustom = getAdminCreatedUserHtml('Nora', 'Dupont', 'CUSTOM', activationUrl, 72);
 
     expect(htmlAdmin).toContain('Administrateur');
-    expect(htmlAdmin).toContain('Temp123');
     expect(htmlCustom).toContain('CUSTOM');
+  });
+
+  // SCRUM-5 : l'e-mail invite à choisir un mot de passe, il n'en contient aucun.
+  it('builds admin-created template as an invitation link without any password', () => {
+    const activationUrl = `${appUrl}/activate?token=abc123`;
+    const html = getAdminCreatedUserHtml('Nora', 'Dupont', 'GESTIONNAIRE', activationUrl, 72);
+
+    expect(html).toContain(`href="${activationUrl}"`);
+    expect(html).toContain('Définir mon mot de passe');
+    expect(html).toContain('72 heures');
+    expect(html).not.toMatch(/mot de passe temporaire/i);
+    // L'ancienne version affichait une adresse inventée (prenom.nom@ecotrack.local).
+    expect(html).not.toContain('@ecotrack.local');
+  });
+
+  it('escapes user-controlled values in admin-created template', () => {
+    const html = getAdminCreatedUserHtml('<script>x</script>', 'Dupont', 'AGENT', `${appUrl}/activate?token="><img>`, 72);
+
+    expect(html).not.toContain('<script>');
+    expect(html).not.toContain('"><img>');
   });
 
   it('builds account status template for activated and deactivated states', () => {

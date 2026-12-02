@@ -12,12 +12,17 @@ import { validate } from '../middleware/validate.js';
 
 const router = express.Router();
 
+// Pas de .strict() pour l'instant : la page admin (CreateUser.jsx) envoie
+// `zones`, que ce schéma ne connaît pas, et .strict() ferait échouer chaque
+// création en 400. Les champs inconnus sont ignorés : le contrôleur ne lit
+// que email, nom, prenom et role. Ajouter .strict() une fois les zones gérées
+// (enregistrées ici, ou retirées du formulaire).
 const registerSchema = {
 	body: z.object({
 		email: z.string().email(),
 		nom: z.string().min(2).max(50),
 		prenom: z.string().min(2).max(50),
-		password: z.string().min(6),
+		// Pas de mot de passe : l'utilisateur le choisit via le lien d'invitation.
 		role: z.enum(['CITOYEN', 'AGENT', 'GESTIONNAIRE', 'ADMIN']).optional()
 	})
 };
@@ -69,7 +74,6 @@ const logoutSchema = {
  *         - nom
  *         - prenom
  *         - email
- *         - password
  *       properties:
  *         nom:
  *           type: string
@@ -88,12 +92,6 @@ const logoutSchema = {
  *           format: email
  *           description: "Adresse email unique"
  *           example: "john.doe@example.com"
- *         password:
- *           type: string
- *           format: password
- *           description: "Mot de passe minimum 6 caractères"
- *           minLength: 6
- *           example: "password123"
  *         role:
  *           type: string
  *           enum: [CITOYEN, AGENT, GESTIONNAIRE, ADMIN]
@@ -250,7 +248,7 @@ const logoutSchema = {
  * /auth/register:
  *   post:
  *     summary: Créer un compte utilisateur (ADMIN uniquement)
- *     description: Crée un compte de n'importe quel rôle. Réservé à l'administrateur ; ne retourne pas de tokens. L'inscription publique des citoyens passe par /auth/citoyen/register.
+ *     description: Crée un compte de n'importe quel rôle. Réservé à l'administrateur ; ne retourne pas de tokens. L'administrateur ne fixe pas de mot de passe ; l'utilisateur reçoit un e-mail d'invitation avec un lien à usage unique (72 h) vers /activate, où il choisit le sien. L'inscription publique des citoyens passe par /auth/citoyen/register.
  *     tags: [Authentication]
  *     security:
  *       - bearerAuth: []
@@ -262,19 +260,24 @@ const logoutSchema = {
  *             $ref: '#/components/schemas/RegisterRequest'
  *     responses:
  *       201:
- *         description: Utilisateur inscrit avec succès
+ *         description: Compte créé. `invitationSent` vaut false si l'e-mail d'invitation n'a pas pu partir ; l'utilisateur peut alors passer par « Mot de passe oublié ».
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/AuthResponse'
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 user:
+ *                   type: object
+ *                 invitationSent:
+ *                   type: boolean
  *       400:
  *         description: Données invalides
  *         content:
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/ValidationError'
- *             example:
- *               error: "Password must be at least 6 characters"
  *       401:
  *         description: Jeton manquant
  *       403:
@@ -289,6 +292,12 @@ const logoutSchema = {
  *               error: "Email already in use"
  */
 // Réservé à l'ADMIN (SCRUM-5) : le gateway authentifie, ici on autorise.
+//
+// Pas de limiteur propre (décision SCRUM-5) : le limiteur global du gateway
+// (100 req/min par IP, api-gateway/src/index.js) couvre la route, et
+// publicLimiter avait les mêmes valeurs. Un appel direct au service sans passer
+// par le gateway est refusé en 401 par authenticateToken avant tout traitement.
+// Reste le cas d'un compte ADMIN compromis, qu'un limiteur ne bloquerait pas.
 router.post('/register', authenticateToken, authorizeRole(['ADMIN']), validate(registerSchema), authController.register);
 
 // ====================================================================
@@ -556,6 +565,36 @@ router.post('/forgot-password', passwordResetLimiter, authController.forgotPassw
  */
 router.post('/reset-password', passwordResetLimiter, authController.resetPassword);
 
+/**
+ * @swagger
+ * /auth/activate:
+ *   post:
+ *     summary: Activer un compte créé par l'administrateur
+ *     description: L'utilisateur choisit son mot de passe avec le jeton reçu dans l'e-mail d'invitation. Le jeton est à usage unique et expire après 72 h. Le compte modifié est celui du jeton ; un champ `email` éventuellement envoyé est ignoré.
+ *     tags: [Authentication]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - token
+ *               - newPassword
+ *             properties:
+ *               token:
+ *                 type: string
+ *                 description: "Jeton du lien d'invitation"
+ *               newPassword:
+ *                 type: string
+ *                 format: password
+ *                 minLength: 6
+ *     responses:
+ *       200:
+ *         description: Mot de passe défini, compte utilisable
+ *       400:
+ *         description: Jeton manquant, invalide ou expiré, ou mot de passe trop court
+ */
 router.post('/activate', publicLimiter, authController.activateAccount);
 
 /**

@@ -141,15 +141,18 @@ export const sendWelcomeEmail = async (email, prenom) => {
 };
 
 // Envoie le code d'activation 6 chiffres pour le self-registration citoyen.
-// Distinct de sendAdminCreatedUserEmail (qui envoie un mot de passe temporaire
-// pour les comptes créés par un admin — destiné aux rôles AGENT/GESTIONNAIRE/ADMIN).
+// Distinct de sendAdminCreatedUserEmail (lien d'invitation pour les comptes
+// créés par un admin).
 export const sendCitoyenActivationEmail = async (email, prenom, code) => {
   const html = getCitoyenActivationCodeHtml(prenom, code, env.appUrl);
   return sendEmail(email, "Activez votre compte EcoTrack", html);
 };
 
-export const sendAdminCreatedUserEmail = async (email, prenom, nom, role, password) => {
-  const html = getAdminCreatedUserHtml(prenom, nom, role, password, env.appUrl);
+// Invitation d'un compte créé par l'ADMIN : lien à usage unique vers /activate,
+// où l'utilisateur choisit son mot de passe. L'e-mail ne contient aucun mot de passe.
+export const sendAdminCreatedUserEmail = async (email, prenom, nom, role, invitationToken, validityHours) => {
+  const activationUrl = `${env.appUrl}/activate?token=${encodeURIComponent(invitationToken)}`;
+  const html = getAdminCreatedUserHtml(prenom, nom, role, activationUrl, validityHours);
   return sendEmail(email, 'Votre compte EcoTrack a été créé', html);
 };
 

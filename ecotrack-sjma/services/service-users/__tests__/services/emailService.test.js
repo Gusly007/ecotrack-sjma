@@ -118,7 +118,7 @@ describe('emailService', () => {
 
     await service.sendPasswordResetEmail('a@test.local', 'token');
     await service.sendWelcomeEmail('b@test.local', 'Nora');
-    await service.sendAdminCreatedUserEmail('c@test.local', 'Nora', 'Dupont', 'ADMIN', 'Temp123');
+    await service.sendAdminCreatedUserEmail('c@test.local', 'Nora', 'Dupont', 'ADMIN', 'tok123', 72);
     await service.sendAccountStatusEmail('d@test.local', 'Nora', true);
     await service.sendAccountStatusEmail('d@test.local', 'Nora', false);
     await service.sendRoleChangeEmail('e@test.local', 'Nora', 'CITOYEN', 'ADMIN');
@@ -132,5 +132,18 @@ describe('emailService', () => {
     expect(nodemailerMock.sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: 'd@test.local', subject: 'Votre compte EcoTrack a été désactivé', html: '<html>status</html>' }));
     expect(nodemailerMock.sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: 'e@test.local', subject: 'Votre rôle EcoTrack a été modifié', html: '<html>role</html>' }));
     expect(nodemailerMock.sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: 'f@test.local', subject: 'Votre compte EcoTrack a été supprimé', html: '<html>deleted</html>' }));
+  });
+
+  // SCRUM-5 : l'e-mail de création porte un lien d'invitation, pas de mot de passe.
+  it('builds the invitation link to /activate from the token', async () => {
+    const { service, nodemailerMock } = await loadService({});
+    nodemailerMock.sendMail.mockResolvedValue({ messageId: 'x' });
+    const templates = await import('../../src/services/emailTemplates.js');
+
+    await service.sendAdminCreatedUserEmail('c@test.local', 'Nora', 'Dupont', 'GESTIONNAIRE', 'tok123', 72);
+
+    expect(templates.getAdminCreatedUserHtml).toHaveBeenCalledWith(
+      'Nora', 'Dupont', 'GESTIONNAIRE', 'https://app.test.local/activate?token=tok123', 72
+    );
   });
 });

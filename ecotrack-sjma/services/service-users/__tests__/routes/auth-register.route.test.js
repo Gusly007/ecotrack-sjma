@@ -41,11 +41,11 @@ const app = express();
 app.use(express.json());
 app.use('/auth', authRoutes);
 
+// Pas de mot de passe : l'utilisateur le choisit via le lien d'invitation.
 const body = {
   email: 'agent@example.com',
   nom: 'Dupont',
   prenom: 'Jean',
-  password: 'password123',
   role: 'ADMIN',
 };
 
@@ -112,11 +112,24 @@ describe('POST /auth/register (SCRUM-5)', () => {
 
       expect(res.status).toBe(201);
       expect(authService.registerUser).toHaveBeenLastCalledWith(
-        body.email, body.nom, body.prenom, body.password, role
+        body.email, body.nom, body.prenom, role
       );
       expect(res.body.user).toBeDefined();
       expect(res.body.token).toBeUndefined();
       expect(res.body.refreshToken).toBeUndefined();
     }
+  });
+
+  it('ignore un mot de passe envoyé par un ancien client (201)', async () => {
+    const token = generateToken(2, 'ADMIN');
+    const res = await request(app)
+      .post('/auth/register')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...body, password: 'choisiParAdmin' });
+
+    expect(res.status).toBe(201);
+    expect(authService.registerUser).toHaveBeenLastCalledWith(
+      body.email, body.nom, body.prenom, body.role
+    );
   });
 });

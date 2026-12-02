@@ -222,7 +222,7 @@ Obtenez un token via \`POST /auth/login\`
       post: {
         tags: ['Authentication'],
         summary: 'Créer un compte utilisateur (ADMIN uniquement)',
-        description: 'Création de compte par un administrateur, tous rôles. L\'inscription publique des citoyens passe par /auth/citoyen/register.',
+        description: 'Création de compte par un administrateur, tous rôles. Pas de mot de passe : l\'utilisateur reçoit un e-mail d\'invitation (lien à usage unique, 72 h) et choisit le sien sur /activate. L\'inscription publique des citoyens passe par /auth/citoyen/register.',
         operationId: 'register',
         servers: [{ url: 'http://localhost:3000' }],
         security: [{ bearerAuth: [] }],
@@ -232,21 +232,19 @@ Obtenez un token via \`POST /auth/login\`
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['nom', 'prenom', 'email', 'mot_de_passe', 'id_role'],
+                required: ['nom', 'prenom', 'email'],
                 properties: {
                   nom: { type: 'string', example: 'Dupont' },
                   prenom: { type: 'string', example: 'Jean' },
                   email: { type: 'string', format: 'email', example: 'jean.dupont@example.com' },
-                  mot_de_passe: { type: 'string', format: 'password', minLength: 8, example: 'SecurePass123!' },
-                  telephone: { type: 'string', example: '+33612345678' },
-                  id_role: { type: 'integer', example: 2, description: '1=Admin, 2=User, 3=Collecteur' }
+                  role: { type: 'string', enum: ['CITOYEN', 'AGENT', 'GESTIONNAIRE', 'ADMIN'], default: 'CITOYEN' }
                 }
               }
             }
           }
         },
         responses: {
-          201: { description: 'Compte créé avec succès' },
+          201: { description: 'Compte créé ; invitationSent indique si l\'e-mail d\'invitation est parti' },
           400: { description: 'Données invalides' },
           401: { description: 'Jeton manquant' },
           403: { description: 'Appelant non ADMIN' },

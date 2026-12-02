@@ -1,4 +1,4 @@
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 const request = require('supertest');
 const { default: app } = require('../../src/index');
 const { default: pool } = require('../../src/config/database.js');
@@ -37,7 +37,7 @@ describe('Users Service Auth Routes Integration', () => {
     beforeEach(async () => {
       jest.spyOn(env.jwt, 'secret', 'get').mockReturnValue(randomUUID());
       adminToken = `Bearer ${generateToken(1, 'ADMIN')}`;
-      jest.spyOn(emailService, 'sendAdminCreatedUserEmail').mockResolvedValue();
+      jest.spyOn(emailService, 'sendAdminCreatedUserEmail').mockResolvedValue({ success: true });
       client = await pool.connect();
       await client.query('BEGIN');
       jest.spyOn(pool, 'query').mockImplementation(client.query.bind(client));
@@ -64,15 +64,66 @@ describe('Users Service Auth Routes Integration', () => {
           email,
           nom: 'Dupont',
           prenom: 'NewUser',
-          password: 'password123',
           role: 'CITOYEN',
         });
 
       expect(res.status).toBe(201);
       expect(res.body.user).toBeDefined();
+      expect(res.body.invitationSent).toBe(true);
       // Le compte appartient à son futur titulaire : pas de session émise.
       expect(res.body.token).toBeUndefined();
       expect(res.body.refreshToken).toBeUndefined();
+    });
+
+    // SCRUM-5 : l'invité choisit son mot de passe avec le jeton reçu par e-mail.
+    it('should activate the account with the invitation token only', async () => {
+      const email = `invite+${randomUUID()}@example.invalid`;
+      const created = await request(app)
+        .post('/auth/register')
+        .set('Authorization', adminToken)
+        .send({ email, nom: 'Dupont', prenom: 'Invite', role: 'AGENT' });
+      expect(created.status).toBe(201);
+
+      // Seule l'empreinte du jeton est en base, rattachée au compte.
+      const sentToken = emailService.sendAdminCreatedUserEmail.mock.calls[0][4];
+      const stored = await client.query(
+        'SELECT token_hash FROM account_invitation_tokens WHERE id_utilisateur = $1',
+        [created.body.user.id_utilisateur]
+      );
+      expect(stored.rows[0].token_hash).toBe(createHash('sha256').update(sentToken).digest('hex'));
+
+      // Connaître l'adresse ne suffit plus : un jeton inventé est refusé.
+      const forged = await request(app)
+        .post('/auth/activate')
+        .send({ email, token: 'jeton-invente', newPassword: 'choisiParPirate' });
+      expect(forged.status).toBe(400);
+
+      const activated = await request(app)
+        .post('/auth/activate')
+        .send({ token: sentToken, newPassword: 'monNouveauMdp1' });
+      expect(activated.status).toBe(200);
+
+      const reused = await request(app)
+        .post('/auth/activate')
+        .send({ token: sentToken, newPassword: 'encoreUnAutre1' });
+      expect(reused.status).toBe(400);
+    });
+
+    it('should drop the invitation when the account is deleted', async () => {
+      const email = `supprime+${randomUUID()}@example.invalid`;
+      const created = await request(app)
+        .post('/auth/register')
+        .set('Authorization', adminToken)
+        .send({ email, nom: 'Dupont', prenom: 'Supprime', role: 'AGENT' });
+      expect(created.status).toBe(201);
+      const sentToken = emailService.sendAdminCreatedUserEmail.mock.calls[0][4];
+
+      await client.query('DELETE FROM utilisateur WHERE id_utilisateur = $1', [created.body.user.id_utilisateur]);
+
+      const res = await request(app)
+        .post('/auth/activate')
+        .send({ token: sentToken, newPassword: 'monNouveauMdp1' });
+      expect(res.status).toBe(400);
     });
 
     it('should reject duplicate email (409)', async () => {
@@ -81,7 +132,6 @@ describe('Users Service Auth Routes Integration', () => {
         email,
         nom: 'Dupont',
         prenom: 'Doublon',
-        password: 'password123',
         role: 'CITOYEN',
       };
 
