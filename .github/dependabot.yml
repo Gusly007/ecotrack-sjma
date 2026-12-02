@@ -12,7 +12,14 @@ updates:
       - "/ecotrack-sjma/database"
       - "/ecotrack-sjma/frontend"
       - "/ecotrack-sjma/monitoring"
-      - "/ecotrack-sjma/services/*"
+      - "/ecotrack-sjma/services/api-gateway"
+      - "/ecotrack-sjma/services/service-analytics"
+      - "/ecotrack-sjma/services/service-containers"
+      - "/ecotrack-sjma/services/service-gamifications"
+      - "/ecotrack-sjma/services/service-iot"
+      - "/ecotrack-sjma/services/service-notification-gestionnaire-admin"
+      - "/ecotrack-sjma/services/service-routes"
+      - "/ecotrack-sjma/services/service-users"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 2

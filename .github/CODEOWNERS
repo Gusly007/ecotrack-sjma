@@ -5,3 +5,9 @@
 /.github/ @alirasouli561 @ghazalymoussa360-stack @sidibrahim-yahya @Gusly007
 /.github/workflows/ @alirasouli561 @ghazalymoussa360-stack @sidibrahim-yahya @Gusly007
 /ecotrack-sjma/scripts/ @alirasouli561 @ghazalymoussa360-stack @sidibrahim-yahya @Gusly007
+
+# Fichiers sensibles : secrets, infra et configuration d'exécution.
+# Règles explicites en plus du `*` pour rendre l'intention claire.
+/ecotrack-sjma/docker-compose*.yml @alirasouli561 @ghazalymoussa360-stack @sidibrahim-yahya @Gusly007
+/ecotrack-sjma/**/.env* @alirasouli561 @ghazalymoussa360-stack @sidibrahim-yahya @Gusly007
+/ecotrack-sjma/database/migrations/ @alirasouli561 @ghazalymoussa360-stack @sidibrahim-yahya @Gusly007
