@@ -129,6 +129,61 @@ export const saveSetupSecret = async (userId, secret) => {
 };
 
 /**
+ * Génère un jeu de codes de secours sans remplacer les codes encore valides.
+ * La persistance se fait seulement après acceptation de l'email par SMTP.
+ * @returns {string[]}
+ */
+export const generateBackupCodes = () => Array.from({ length: 10 }, () =>
+    crypto.randomBytes(4).toString('hex').toUpperCase()
+  );
+
+export const persistBackupCodes = async (userId, backupCodes) => {
+  const updated = await AuthRepository.updateMfaBackupCodes(userId, backupCodes);
+  if (!updated) {
+    throw Object.assign(new Error('MFA désactivé ou utilisateur indisponible.'), { status: 409 });
+  }
+};
+
+// Durée de validité du code de récupération MFA envoyé par email.
+export const MFA_RECOVERY_TTL_MS = 10 * 60 * 1000;
+
+/**
+ * Génère un code de récupération MFA à 6 chiffres, le stocke (avec expiration)
+ * et renvoie le code en clair. Le code est stocké avec l'usage mfa_recovery,
+ * séparément d'un éventuel code d'activation citoyen.
+ *
+ * Si un code valide existe déjà pour cet email, il est RÉUTILISÉ (pas de
+ * nouveau code ni de nouveau mail), pour éviter d'invalider un code déjà reçu
+ * à chaque clic.
+ * @param {string} email
+ * @returns {Promise<{ code: string, reused: boolean }>}
+ */
+export const createRecoveryCode = async (email) => {
+  const existing = await AuthRepository.findActiveActivationByEmail(email, 'mfa_recovery');
+  if (existing?.code) {
+    return { code: existing.code, reused: true };
+  }
+
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  const expiresAt = new Date(Date.now() + MFA_RECOVERY_TTL_MS);
+  await AuthRepository.createActivationCode(email, code, expiresAt, 'mfa_recovery');
+  return { code, reused: false };
+};
+
+/**
+ * Vérifie et consomme un code de récupération MFA. En cas de succès, le MFA est
+ * réinitialisé (secret TOTP et codes de secours effacés) pour permettre de
+ * rescanner un QR neuf.
+ * @param {number} userId
+ * @param {string} email
+ * @param {string} code
+ * @returns {Promise<boolean>} true si le code était valide (MFA réinitialisé)
+ */
+export const verifyRecoveryCode = async (userId, email, code) => {
+  return AuthRepository.consumeMfaRecoveryCode(userId, email, String(code).trim());
+};
+
+/**
  * Vérifie si un utilisateur a le MFA activé
  * @param {number} userId
  * @returns {Promise<boolean>}

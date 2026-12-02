@@ -26,7 +26,10 @@ jest.mock('../../src/middleware/auth.js', () => {
   return {
     __esModule: true,
     ...actual,
-    authenticateToken: (req, res, next) => next(),
+    authenticateToken: (req, res, next) => {
+      req.user = { id: 7 };
+      next();
+    },
   };
 });
 
@@ -39,12 +42,22 @@ jest.mock('../../src/services/mfaService.js', () => ({
   __esModule: true,
   generateMfaSetup: jest.fn(),
   generateQrCode: jest.fn(),
+  generateBackupCodes: jest.fn(),
+  persistBackupCodes: jest.fn(),
   verifyTotp: jest.fn(),
   verifyMfaCode: jest.fn(),
+  createRecoveryCode: jest.fn(),
+  verifyRecoveryCode: jest.fn(),
   enableMfa: jest.fn(),
   disableMfa: jest.fn(),
   saveSetupSecret: jest.fn(),
   isMfaEnabled: jest.fn(),
+}));
+
+jest.mock('../../src/services/emailService.js', () => ({
+  __esModule: true,
+  sendMfaBackupCodesEmail: jest.fn(),
+  sendMfaRecoveryCodeEmail: jest.fn(),
 }));
 
 jest.mock('../../src/services/sessionService.js', () => ({
@@ -63,6 +76,7 @@ import express from 'express';
 import request from 'supertest';
 import authRouter from '../../src/routes/auth.js';
 import * as mfaService from '../../src/services/mfaService.js';
+import { sendMfaBackupCodesEmail, sendMfaRecoveryCodeEmail } from '../../src/services/emailService.js';
 import { errorHandler } from '../../src/middleware/errorHandler.js';
 import { generateMfaToken, MFA_PURPOSES, verifyMfaToken } from '../../src/utils/mfaToken.js';
 
@@ -105,6 +119,12 @@ describe('V2-002 / jeton pré-MFA', () => {
     mfaService.generateMfaSetup.mockResolvedValue({ secret: 'NEWSECRET', qrCodeUrl: 'data:image/png;base64,QQ==' });
     mfaService.enableMfa.mockResolvedValue({ backupCodes: ['AAAA1111'] });
     mfaService.saveSetupSecret.mockResolvedValue(undefined);
+    mfaService.generateBackupCodes.mockReturnValue(['BBBB2222']);
+    mfaService.persistBackupCodes.mockResolvedValue(undefined);
+    mfaService.createRecoveryCode.mockResolvedValue({ code: '123456', reused: false });
+    mfaService.verifyRecoveryCode.mockResolvedValue(true);
+    sendMfaBackupCodesEmail.mockResolvedValue({ success: true });
+    sendMfaRecoveryCodeEmail.mockResolvedValue({ success: true });
   });
 
   describe('sans jeton pré-MFA, les trois routes répondent 401', () => {
@@ -266,6 +286,45 @@ describe('V2-002 / jeton pré-MFA', () => {
       expect(res.status).toBe(200);
       expect(res.body.usedBackupCode).toBe(true);
       expect(res.body.token).toBeTruthy();
+    });
+
+    describe('échec SMTP des emails de récupération', () => {
+      it('renvoie une erreur et retente le même code MFA au prochain appel', async () => {
+        mfaService.createRecoveryCode
+          .mockResolvedValueOnce({ code: '123456', reused: false })
+          .mockResolvedValueOnce({ code: '123456', reused: true });
+        sendMfaRecoveryCodeEmail
+          .mockResolvedValueOnce({ success: false })
+          .mockResolvedValueOnce({ success: true });
+        const token = generateMfaToken(7, MFA_PURPOSES.LOGIN);
+
+        const failed = await request(app)
+          .post('/auth/mfa/recover/request')
+          .set('X-MFA-Token', token);
+        expect(failed.status).toBe(502);
+
+        const retried = await request(app)
+          .post('/auth/mfa/recover/request')
+          .set('X-MFA-Token', token);
+        expect(retried.status).toBe(200);
+        expect(retried.body.reused).toBe(true);
+        expect(sendMfaRecoveryCodeEmail).toHaveBeenNthCalledWith(1, agentUser.email, '123456');
+        expect(sendMfaRecoveryCodeEmail).toHaveBeenNthCalledWith(2, agentUser.email, '123456');
+      });
+
+      it('conserve les anciens codes de secours si SMTP refuse le nouveau jeu', async () => {
+        sendMfaBackupCodesEmail.mockResolvedValueOnce({ success: false });
+
+        const failed = await request(app).post('/auth/mfa/backup-codes/resend');
+        expect(failed.status).toBe(502);
+        expect(failed.body.error).toMatch(/anciens codes.*restent valides/i);
+        expect(mfaService.persistBackupCodes).not.toHaveBeenCalled();
+
+        sendMfaBackupCodesEmail.mockResolvedValueOnce({ success: true });
+        const delivered = await request(app).post('/auth/mfa/backup-codes/resend');
+        expect(delivered.status).toBe(200);
+        expect(mfaService.persistBackupCodes).toHaveBeenCalledWith(7, ['BBBB2222']);
+      });
     });
   });
 });
