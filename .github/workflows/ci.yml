@@ -1145,7 +1145,7 @@ jobs:
           if-no-files-found: ignore
 
   ci-contracts:
-    name: 'SCRUM-13 / contrats du workflow'
+    name: 'CI - Contrats du workflow'
     runs-on: ubuntu-latest
     needs: [lint, lint-mobile, test-routes-unit]
     steps:
@@ -1159,7 +1159,7 @@ jobs:
         working-directory: ecotrack-sjma
 
   scrum13-gate:
-    name: 'SCRUM-13 / contrôles requis'
+    name: 'CI - Contrôles requis'
     runs-on: ubuntu-latest
     if: ${{ always() }}
     needs: [lint, lint-mobile, test-routes-unit, test-routes-integration, test-routes-e2e, security-dast, ci-contracts]
@@ -2553,15 +2553,20 @@ jobs:
       - name: 'Set up Docker Buildx'
         uses: docker/setup-buildx-action@v3
       
-      # Login au GitHub Container Registry (pour pousser l'image)
+      # Login à ghcr.io UNIQUEMENT hors PR (un PR ne pousse pas d'image, et le
+      # login vers ghcr.io peut échouer en "EOF" sans impact sur la PR).
       - name: 'Log in to Container Registry'
-        uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        uses: nick-fields/retry@v3
         with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      
-      # Métadonnées pour le tag de l'image
+          timeout_minutes: 3
+          max_attempts: 4
+          retry_wait_seconds: 15
+          command: >-
+            echo "${{ secrets.GITHUB_TOKEN }}" |
+            docker login ${{ env.REGISTRY }} --username ${{ github.actor }} --password-stdin
+
+      # Métadonnées pour le tag de l'image (sans effet si pas de push)
       - name: 'Extract metadata'
         id: meta
         uses: docker/metadata-action@v5
@@ -2572,16 +2577,35 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha
-      
-      # Build et push l'image Docker
-      - name: 'Build and push Docker image'
+
+      # Build de l'image. En PR : build local (load) sans push vers ghcr.io.
+      # Hors PR : push vers ghcr.io avec retry réseau.
+      - name: 'Build image (PR, sans push)'
+        if: github.event_name == 'pull_request'
         uses: docker/build-push-action@v5
         with:
           context: ./ecotrack-sjma/services/${{ matrix.service }}
-          push: ${{ github.event_name != 'pull_request' }}  # Push sauf en PR
+          push: false
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: 'Build and push Docker image'
+        if: github.event_name != 'pull_request'
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 20
+          max_attempts: 3
+          retry_wait_seconds: 20
+          command: >-
+            docker buildx build
+            --push
+            --cache-from type=gha
+            --cache-to type=gha,mode=max
+            --tag ${{ steps.meta.outputs.tags }}
+            ./ecotrack-sjma/services/${{ matrix.service }}
 
   # =========================================================================
   # JOB 5: TEST DOCKER IMAGE - TOUS LES SERVICES
