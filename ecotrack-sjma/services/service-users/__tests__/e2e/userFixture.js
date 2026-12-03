@@ -6,6 +6,7 @@ import { generateToken } from '../../src/utils/jwt.js';
 
 export async function createTestUser(role) {
   process.env.JWT_SECRET ||= randomBytes(32).toString('hex');
+  process.env.JWT_REFRESH_SECRET ||= randomBytes(32).toString('hex');
   const email = `ci-${randomUUID()}@example.test`;
   const password = randomBytes(20).toString('hex');
   const user = await AuthRepository.insertUser(email, 'Test', 'Compte', await hashPassword(password), role);
