@@ -1966,8 +1966,10 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Verify Chrome
-        run: google-chrome --version
+      - name: Install Chrome
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y google-chrome-stable
 
 
       - name: Install dependencies
@@ -2013,8 +2015,10 @@ jobs:
       with:
         node-version: '20'
 
-    - name: Verify Chrome
-      run: google-chrome --version
+    - name: Install Chrome
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y google-chrome-stable
 
 
     - name: Install dependencies
