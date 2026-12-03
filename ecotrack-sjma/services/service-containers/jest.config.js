@@ -1,5 +1,8 @@
 module.exports = {
   testEnvironment: 'node',
+  testResultsProcessor: process.env.GITHUB_JOB === 'test-containers'
+    ? '<rootDir>/../../scripts/write-ci-jest-report.cjs'
+    : undefined,
   setupFiles: ['<rootDir>/__tests__/setup.js'],
   testMatch: [
     '<rootDir>/__tests__/unit/**/*.test.js',
