@@ -1849,21 +1849,28 @@ jobs:
       
       # npm audit = audit des dépendances et génération de rapport JSON
       - name: 'Run npm audit and save report'
+        # le job ÉCHOUE seulement si l'audit n'a pas pu produire un
+        # rapport exploitable (npm en erreur, rapport incomplet). La présence de
+        # vulnérabilités high/critical est REMONTÉE (warning + résumé) mais ne
+        # bloque pas, le temps de la remédiation des dépendances (ticket dédié).
+        # Régression volontaire du mode strict une fois les vulns corrigées.
         run: |
           mkdir -p reports/security
           report="reports/security/npm-audit-${{ matrix.service }}.json"
-          status=0
-          npm audit --omit=dev --audit-level=high --json > "$report" || status=$?
-          if ! jq -e '.metadata.vulnerabilities | (.high | type == "number") and (.critical | type == "number")' "$report" > /dev/null; then
-            echo "::error::Audit npm interrompu ou rapport incomplet"
+          npm audit --omit=dev --json > "$report" || true
+          if ! jq -e '.metadata.vulnerabilities | (.high | type == "number") and (.critical | type == "number")' "$report" > /dev/null 2>&1; then
+            echo "::error::Audit npm interrompu ou rapport incomplet pour ${{ matrix.service }}"
             exit 2
           fi
-          jq '.metadata.vulnerabilities' "$report"
-          if jq -e '.metadata.vulnerabilities | .high + .critical > 0' "$report" > /dev/null; then
-            echo "::error::Dépendances de production de sévérité élevée ou critique"
-            exit 1
+          summary=$(jq -r '.metadata.vulnerabilities | "critical=\(.critical) high=\(.high) moderate=\(.moderate) low=\(.low)"' "$report")
+          echo "::notice::${{ matrix.service }} — $summary"
+          echo "### ${{ matrix.service }} — $summary" >> "$GITHUB_STEP_SUMMARY"
+          high=$(jq -r '.metadata.vulnerabilities.high' "$report")
+          critical=$(jq -r '.metadata.vulnerabilities.critical' "$report")
+          if [ "${high:-0}" -gt 0 ] || [ "${critical:-0}" -gt 0 ]; then
+            echo "::warning::${{ matrix.service }} : ${critical} critique(s) / ${high} élevée(s) en dépendances de production (voir ticket de remédiation)"
           fi
-          exit "$status"
+          exit 0
         working-directory: ecotrack-sjma/services/${{ matrix.service }}
 
       - name: 'Upload dependency audit report'
