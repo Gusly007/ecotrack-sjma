@@ -399,7 +399,7 @@ export const registerCitoyen = async (email, nom, prenom, password) => {
 
   const code = generateNumericCode(6);
   const expiresAt = new Date(Date.now() + ACTIVATION_TTL_MS);
-  await AuthRepository.createActivationCode(email, code, expiresAt);
+  await AuthRepository.createActivationCode(email, code, expiresAt, 'activation');
 
   let emailResult = { success: false };
   try {
@@ -433,7 +433,7 @@ export const registerCitoyen = async (email, nom, prenom, password) => {
 };
 
 export const verifyCitoyenActivation = async (email, code) => {
-  const row = await AuthRepository.findActivationByEmailAndCode(email, code);
+  const row = await AuthRepository.findActivationByEmailAndCode(email, code, 'activation');
   if (!row) {
     const error = new Error("Code d'activation invalide ou expiré");
     error.status = 400;
@@ -441,7 +441,7 @@ export const verifyCitoyenActivation = async (email, code) => {
   }
 
   await AuthRepository.setUserActive(email, true);
-  await AuthRepository.deleteActivationByEmail(email);
+  await AuthRepository.deleteActivationByEmail(email, 'activation');
 
   const user = await AuthRepository.findUserByEmail(email);
   if (!user) {
@@ -484,7 +484,7 @@ export const resendCitoyenActivation = async (email) => {
 
   const code = generateNumericCode(6);
   const expiresAt = new Date(Date.now() + ACTIVATION_TTL_MS);
-  await AuthRepository.createActivationCode(email, code, expiresAt);
+  await AuthRepository.createActivationCode(email, code, expiresAt, 'activation');
 
   let emailResult = { success: false };
   try {

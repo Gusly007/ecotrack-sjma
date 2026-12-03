@@ -1,5 +1,6 @@
 describe('emailService', () => {
   const baseEnv = {
+    nodeEnv: 'production',
     smtp: {
       host: 'smtp.test.local',
       port: 2525,
@@ -47,6 +48,7 @@ describe('emailService', () => {
       __esModule: true,
       getPasswordResetHtml: jest.fn(() => '<html>reset</html>'),
       getWelcomeHtml: jest.fn(() => '<html>welcome</html>'),
+      getMfaBackupCodesHtml: jest.fn(() => '<p>Backup codes</p>'),
       getAdminCreatedUserHtml: jest.fn(() => '<html>admin-created</html>'),
       getAccountStatusHtml: jest.fn(() => '<html>status</html>'),
       getRoleChangeHtml: jest.fn(() => '<html>role</html>'),
@@ -63,7 +65,7 @@ describe('emailService', () => {
     const { service, nodemailerMock } = await loadService({});
     nodemailerMock.sendMail.mockResolvedValue({ messageId: '1' });
 
-    const result = await service.sendEmail('user@test.local', 'Subject', '<h1>Hello</h1>');
+    const result = await service.sendMfaBackupCodesEmail('user@test.local', []);
 
     expect(nodemailerMock.createTransport).toHaveBeenCalledWith(expect.objectContaining({
       host: 'smtp.test.local',
@@ -72,14 +74,15 @@ describe('emailService', () => {
     }));
     expect(nodemailerMock.sendMail).toHaveBeenCalledWith(expect.objectContaining({
       to: 'user@test.local',
-      subject: 'Subject',
-      html: '<h1>Hello</h1>',
+      subject: 'Vos codes de secours EcoTrack',
+      html: '<p>Backup codes</p>',
     }));
     expect(result).toEqual({ success: true, previewUrl: 'https://preview.local/msg' });
   });
 
-  it('falls back to ethereal when smtp credentials are missing', async () => {
+  it.each(['development', 'test'])('falls back to Ethereal in %s when SMTP credentials are missing', async (nodeEnv) => {
     const { service, nodemailerMock } = await loadService({
+      nodeEnv,
       smtp: {
         host: '',
         port: 587,
@@ -91,7 +94,7 @@ describe('emailService', () => {
     });
 
     nodemailerMock.sendMail.mockResolvedValue({ messageId: '2' });
-    await service.sendEmail('eth@test.local', 'Hi', '<p>x</p>');
+    await service.sendMfaBackupCodesEmail('eth@test.local', []);
 
     expect(nodemailerMock.createTestAccount).toHaveBeenCalled();
     expect(nodemailerMock.createTransport).toHaveBeenCalledWith(expect.objectContaining({
@@ -101,13 +104,25 @@ describe('emailService', () => {
     }));
   });
 
+  it.each(['host', 'user', 'pass'])('refuses to send in production when SMTP %s is missing', async (missing) => {
+    const { service, nodemailerMock } = await loadService({ smtp: { ...baseEnv.smtp, [missing]: '' } });
+    nodemailerMock.sendMail.mockResolvedValue({ messageId: '1' });
+
+    const result = await service.sendMfaBackupCodesEmail('user@test.local', []);
+
+    expect(result.success).toBe(false);
+    expect(nodemailerMock.createTestAccount).not.toHaveBeenCalled();
+    expect(nodemailerMock.createTransport).not.toHaveBeenCalled();
+    expect(nodemailerMock.sendMail).not.toHaveBeenCalled();
+  });
+
   it('returns error object when send fails', async () => {
     const { service, nodemailerMock } = await loadService({});
     const err = new Error('smtp failed');
     err.code = 'ECONNRESET';
     nodemailerMock.sendMail.mockRejectedValue(err);
 
-    const result = await service.sendEmail('user@test.local', 'Subject', '<h1>Hello</h1>');
+    const result = await service.sendMfaBackupCodesEmail('user@test.local', []);
 
     expect(result).toEqual({ success: false, error: 'smtp failed' });
   });
