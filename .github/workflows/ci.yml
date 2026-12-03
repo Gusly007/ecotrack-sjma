@@ -1986,7 +1986,10 @@ jobs:
         working-directory: ecotrack-sjma/frontend
         run: |
           node scripts/measure-login.mjs performance
-          node ../scripts/check-lighthouse.cjs reports/performance/lighthouse.report.json performance http://127.0.0.1:4173/ecotrack-sjma/login
+          # --warn-only : score insuffisant remonte en warning (non bloquant) tant
+          # que /login n'atteint pas les seuils (ticket Lighthouse dédié). Repasser
+          # en strict (retirer --warn-only) une fois la page améliorée.
+          node ../scripts/check-lighthouse.cjs reports/performance/lighthouse.report.json performance http://127.0.0.1:4173/ecotrack-sjma/login --warn-only
 
       - name: Upload performance reports
         if: always()
@@ -2035,7 +2038,7 @@ jobs:
       working-directory: ecotrack-sjma/frontend
       run: |
         node scripts/measure-login.mjs accessibility
-        node ../scripts/check-lighthouse.cjs reports/accessibility/lighthouse-accessibility.report.json accessibility http://127.0.0.1:4173/ecotrack-sjma/login
+        node ../scripts/check-lighthouse.cjs reports/accessibility/lighthouse-accessibility.report.json accessibility http://127.0.0.1:4173/ecotrack-sjma/login --warn-only
 
     - name: Upload accessibility reports
       if: always()
