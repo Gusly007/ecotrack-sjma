@@ -930,7 +930,8 @@ jobs:
       matrix:
         include:
           - service: service-containers
-            command: npm run test:integration -- --json --outputFile=reports/integration.json
+            # Le PostGIS local reçoit la connexion via PGHOST et PGPORT.
+            command: env -u DATABASE_URL npm run test:integration -- --json --outputFile=reports/integration.json
           - service: service-routes
             command: npm run test:integration -- --json --outputFile=reports/integration.json
           - service: service-iot
