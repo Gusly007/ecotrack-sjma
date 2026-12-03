@@ -349,8 +349,6 @@ jobs:
           PGUSER: test_user
           PGPASSWORD: test_pass
           PGDATABASE: ecotrack_test
-          DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
-        continue-on-error: true
 
 
 
@@ -401,10 +399,20 @@ jobs:
         run: npm ci
         working-directory: ecotrack-sjma/services/service-containers
 
+      - name: 'Run Database Migrations'
+        working-directory: ecotrack-sjma/database
+        run: npm ci && npm run migrate
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: test_user
+          DB_PASSWORD: test_pass
+          DB_NAME: ecotrack_test
+          DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
+
       - name: 'Run E2E Tests (12 tests)'
         run: npm run test:e2e
         working-directory: ecotrack-sjma/services/service-containers
-        continue-on-error: true
         env:
           NODE_ENV: test
           PGHOST: localhost
@@ -412,7 +420,6 @@ jobs:
           PGUSER: test_user
           PGPASSWORD: test_pass
           PGDATABASE: ecotrack_test
-          DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
 
 
   # =========================================================================
@@ -657,7 +664,6 @@ jobs:
       - name: 'Run E2E tests'
         run: npm run test:e2e
         working-directory: ecotrack-sjma/services/service-iot
-        continue-on-error: true
         env:
           NODE_ENV: test
           DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
@@ -854,7 +860,6 @@ jobs:
       - name: 'Run E2E Tests (17 tests)'
         run: npm run test:e2e
         working-directory: ecotrack-sjma/services/service-analytics
-        continue-on-error: true
         env:
           NODE_ENV: test
           PGHOST: localhost
@@ -1028,12 +1033,22 @@ jobs:
         run: npm ci
         working-directory: ecotrack-sjma/services/service-containers
 
+      - name: 'Run Database Migrations'
+        working-directory: ecotrack-sjma/database
+        run: npm ci && npm run migrate
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: test_user
+          DB_PASSWORD: test_pass
+          DB_NAME: ecotrack_test
+          DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
+
       - name: 'Run e2e tests'
         run: |
           mkdir -p reports
           npm run test:e2e -- --json --outputFile=reports/e2e.json
         working-directory: ecotrack-sjma/services/service-containers
-        continue-on-error: true
         env:
           NODE_ENV: test
           PGHOST: localhost
@@ -1043,6 +1058,7 @@ jobs:
           PGDATABASE: ecotrack_test
 
       - name: 'Upload e2e reports'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: report-e2e-service-containers
@@ -1658,7 +1674,6 @@ jobs:
         env:
           NODE_ENV: test
           GAMIFICATIONS_DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
-        continue-on-error: true
 
 
   # =========================================================================
@@ -1710,7 +1725,6 @@ jobs:
       - name: 'Run E2E Tests'
         run: npm run test:e2e
         working-directory: ecotrack-sjma/services/service-gamifications
-        continue-on-error: true
         env:
           NODE_ENV: test
           GAMIFICATIONS_DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
