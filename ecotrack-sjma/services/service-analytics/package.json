@@ -8,7 +8,7 @@
     "test:unit": "jest __tests__/unit --passWithNoTests",
     "test:coverage": "jest __tests__/unit __tests__/integration --coverage --passWithNoTests",
     "test:integration": "jest __tests__/integration --passWithNoTests",
-    "test:e2e": "jest __tests__/e2e --passWithNoTests",
+    "test:e2e": "jest __tests__/e2e",
     "test:unit:html": "jest __tests__/unit --passWithNoTests && node scripts/junit-to-html.js unit",
     "test:integration:html": "jest __tests__/integration --passWithNoTests && node scripts/junit-to-html.js integration",
     "test:e2e:html": "jest __tests__/e2e --passWithNoTests && node scripts/junit-to-html.js e2e",

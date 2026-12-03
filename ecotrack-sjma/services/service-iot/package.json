@@ -9,7 +9,7 @@
     "test": "jest --runInBand",
     "test:unit": "jest __tests__/unit --runInBand",
     "test:integration": "jest __tests__/integration --runInBand --passWithNoTests",
-    "test:e2e": "jest __tests__/e2e --runInBand --passWithNoTests",
+    "test:e2e": "jest __tests__/e2e --runInBand",
     "test:coverage": "jest __tests__/unit __tests__/integration --coverage --runInBand --collectCoverageFrom='src/**/*.js' --coverageReporters=html --coverageReporters=text --passWithNoTests"
   },
   "keywords": [],

@@ -33,8 +33,9 @@ describe('Containers E2E', () => {
   });
 
   it('get all containers', async () => {
-    const res = await request(app).get('/api/V1/containers').query({ page: 1, limit: 10 });
-    expect(res.status).toBeDefined();
+    const res = await request(app).get('/api/V1/containers').query({ page: 1, limit: 10 })
+      .set('Authorization', 'Bearer ' + global.testAuthToken);
+    expect(res.status).toBe(200);
   });
 
   it('filter containers by zone', async () => {
