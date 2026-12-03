@@ -1381,7 +1381,6 @@ jobs:
         env:
           NODE_ENV: test
           DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
-        continue-on-error: true
 
 
   # =========================================================================
@@ -1430,10 +1429,20 @@ jobs:
         run: npm ci
         working-directory: ecotrack-sjma/services/service-users
 
+      - name: 'Run Database Migrations'
+        working-directory: ecotrack-sjma/database
+        run: npm ci && npm run migrate
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: test_user
+          DB_PASSWORD: test_pass
+          DB_NAME: ecotrack_test
+          DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
+
       - name: 'Run E2E Tests'
         run: npm run test:e2e
         working-directory: ecotrack-sjma/services/service-users
-        continue-on-error: true
         env:
           NODE_ENV: test
           DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
@@ -1539,7 +1548,6 @@ jobs:
         working-directory: ecotrack-sjma/services/api-gateway
         env:
           NODE_ENV: test
-        continue-on-error: true
 
 
   # =========================================================================
@@ -1590,7 +1598,6 @@ jobs:
       - name: 'Run E2E Tests'
         run: npm run test:e2e
         working-directory: ecotrack-sjma/services/api-gateway
-        continue-on-error: true
         env:
           NODE_ENV: test
 
@@ -1765,7 +1772,6 @@ jobs:
       - name: 'Run Vitest integration tests'
         run: npm run test:integration
         working-directory: ecotrack-sjma/frontend
-        continue-on-error: true
 
 
   # =========================================================================
@@ -1817,7 +1823,6 @@ jobs:
       - name: 'Run Vitest E2E tests'
         run: npm run test:e2e
         working-directory: ecotrack-sjma/frontend
-        continue-on-error: true
 
 
   # =========================================================================
