@@ -1830,6 +1830,7 @@ jobs:
     runs-on: ubuntu-latest
     
     strategy:
+      fail-fast: false
       matrix:
         service: ['service-users', 'api-gateway', 'service-containers', 'service-gamifications', 'service-iot', 'service-analytics','service-routes']
     
@@ -1850,16 +1851,28 @@ jobs:
       - name: 'Run npm audit and save report'
         run: |
           mkdir -p reports/security
-          npm audit --omit=dev --json > reports/security/npm-audit-${{ matrix.service }}.json || true
+          report="reports/security/npm-audit-${{ matrix.service }}.json"
+          status=0
+          npm audit --omit=dev --audit-level=high --json > "$report" || status=$?
+          if ! jq -e '.metadata.vulnerabilities | (.high | type == "number") and (.critical | type == "number")' "$report" > /dev/null; then
+            echo "::error::Audit npm interrompu ou rapport incomplet"
+            exit 2
+          fi
+          jq '.metadata.vulnerabilities' "$report"
+          if jq -e '.metadata.vulnerabilities | .high + .critical > 0' "$report" > /dev/null; then
+            echo "::error::Dépendances de production de sévérité élevée ou critique"
+            exit 1
+          fi
+          exit "$status"
         working-directory: ecotrack-sjma/services/${{ matrix.service }}
-        continue-on-error: true
 
       - name: 'Upload dependency audit report'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: report-dependency-audit-${{ matrix.service }}
           path: ecotrack-sjma/services/${{ matrix.service }}/reports/security/npm-audit-${{ matrix.service }}.json
-          if-no-files-found: warn
+          if-no-files-found: error
 
   # =========================================================================
   # JOB 3B: SAST - CODEQL
@@ -1890,15 +1903,17 @@ jobs:
 
       - name: 'Analyze with CodeQL'
         uses: github/codeql-action/analyze@v4
-        id: codeql-analyze
+        with:
+          output: results
+          upload: never
 
       - name: 'Upload CodeQL SARIF results'
-        if: always()
+        if: github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: github/codeql-action/upload-sarif@v4
         with:
+          sarif_file: results
           category: 'codeql-ecotrack-sast'
-          wait-for-processing: false
-        continue-on-error: true
+          wait-for-processing: true
 
       - name: 'Collect CodeQL results as artifact'
         if: always()
@@ -1906,7 +1921,7 @@ jobs:
         with:
           name: report-sast-codeql-results
           path: 'results/'
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   # =========================================================================
   # JOB 3C: DAST - OWASP ZAP BASELINE
