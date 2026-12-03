@@ -1956,7 +1956,6 @@ jobs:
   performance-lighthouse-web-vitals:
     name: 'Performance - Lighthouse'
     runs-on: ubuntu-latest
-    continue-on-error: true
 
     steps:
       - name: Checkout code
@@ -1972,6 +1971,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y google-chrome-stable
 
+
       - name: Install dependencies
         run: npm ci
         working-directory: ecotrack-sjma/frontend
@@ -1982,39 +1982,22 @@ jobs:
         env:
           CI: true
 
-      - name: Start preview server
+      - name: Mesurer la page de connexion
         working-directory: ecotrack-sjma/frontend
         run: |
-          nohup npm run preview -- --port 4173 > preview.log 2>&1 &
-          for i in {1..30}; do
-            curl -sf http://localhost:4173/ecotrack-sjma/ && break
-            sleep 2
-          done
-
-      - name: Install Lighthouse
-        working-directory: ecotrack-sjma/frontend
-        run: npm install -D lighthouse
-
-      - name: Run Lighthouse Performance
-        working-directory: ecotrack-sjma/frontend
-        run: |
-          mkdir -p reports/performance
-          npx lighthouse http://localhost:4173/ecotrack-sjma/ \
-            --chrome-flags="--headless --no-sandbox --disable-gpu --disable-dev-shm-usage" \
-            --output json \
-            --output html \
-            --output-path reports/performance/lighthouse \
-            --only-categories=performance || true
-
-          echo "=== Files generated ==="
-          ls -la reports/performance
+          node scripts/measure-login.mjs performance
+          # --warn-only : score insuffisant remonte en warning (non bloquant) tant
+          # que /login n'atteint pas les seuils (ticket Lighthouse dédié). Repasser
+          # en strict (retirer --warn-only) une fois la page améliorée.
+          node ../scripts/check-lighthouse.cjs reports/performance/lighthouse.report.json performance http://127.0.0.1:4173/ecotrack-sjma/login --warn-only
 
       - name: Upload performance reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: report-performance-lighthouse
           path: ecotrack-sjma/frontend/reports/performance/*
-          if-no-files-found: ignore
+          if-no-files-found: error
 
 
   # =========================================================================
@@ -2025,7 +2008,6 @@ jobs:
   accessibility-wcag:
     name: 'Accessibilité - WCAG'
     runs-on: ubuntu-latest
-    continue-on-error: true
 
     steps:
     - name: Checkout code
@@ -2041,6 +2023,7 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y google-chrome-stable
 
+
     - name: Install dependencies
       run: npm ci
       working-directory: ecotrack-sjma/frontend
@@ -2051,39 +2034,19 @@ jobs:
       env:
         CI: true
 
-    - name: Start preview server
+    - name: Mesurer la page de connexion
       working-directory: ecotrack-sjma/frontend
       run: |
-        nohup npm run preview -- --port 4173 > preview.log 2>&1 &
-        for i in {1..30}; do
-          curl -sf http://localhost:4173/ecotrack-sjma/ && break
-          sleep 2
-        done
-
-    - name: Install Lighthouse
-      working-directory: ecotrack-sjma/frontend
-      run: npm install -D lighthouse
-
-    - name: Run Lighthouse Accessibility
-      working-directory: ecotrack-sjma/frontend
-      run: |
-        mkdir -p reports/accessibility
-        npx lighthouse http://localhost:4173/ecotrack-sjma/ \
-          --chrome-flags="--headless --no-sandbox --disable-gpu --disable-dev-shm-usage" \
-          --output json \
-          --output html \
-          --output-path reports/accessibility/lighthouse-accessibility \
-          --only-categories=accessibility || true
-
-        echo "=== Files generated ==="
-        ls -la reports/accessibility
+        node scripts/measure-login.mjs accessibility
+        node ../scripts/check-lighthouse.cjs reports/accessibility/lighthouse-accessibility.report.json accessibility http://127.0.0.1:4173/ecotrack-sjma/login --warn-only
 
     - name: Upload accessibility reports
+      if: always()
       uses: actions/upload-artifact@v4
       with:
         name: report-accessibility-wcag
         path: ecotrack-sjma/frontend/reports/accessibility/*
-        if-no-files-found: ignore
+        if-no-files-found: error
 
 
   # =========================================================================
