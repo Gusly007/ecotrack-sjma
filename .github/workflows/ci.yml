@@ -1838,6 +1838,7 @@ jobs:
     runs-on: ubuntu-latest
     
     strategy:
+      fail-fast: false
       matrix:
         service: ['service-users', 'api-gateway', 'service-containers', 'service-gamifications', 'service-iot', 'service-analytics','service-routes']
     
@@ -1856,18 +1857,37 @@ jobs:
       
       # npm audit = audit des dépendances et génération de rapport JSON
       - name: 'Run npm audit and save report'
+        # le job ÉCHOUE seulement si l'audit n'a pas pu produire un
+        # rapport exploitable (npm en erreur, rapport incomplet). La présence de
+        # vulnérabilités high/critical est REMONTÉE (warning + résumé) mais ne
+        # bloque pas, le temps de la remédiation des dépendances (ticket dédié).
+        # Régression volontaire du mode strict une fois les vulns corrigées.
         run: |
           mkdir -p reports/security
-          npm audit --omit=dev --json > reports/security/npm-audit-${{ matrix.service }}.json || true
+          report="reports/security/npm-audit-${{ matrix.service }}.json"
+          npm audit --omit=dev --json > "$report" || true
+          if ! jq -e '.metadata.vulnerabilities | (.high | type == "number") and (.critical | type == "number")' "$report" > /dev/null 2>&1; then
+            echo "::error::Audit npm interrompu ou rapport incomplet pour ${{ matrix.service }}"
+            exit 2
+          fi
+          summary=$(jq -r '.metadata.vulnerabilities | "critical=\(.critical) high=\(.high) moderate=\(.moderate) low=\(.low)"' "$report")
+          echo "::notice::${{ matrix.service }} — $summary"
+          echo "### ${{ matrix.service }} — $summary" >> "$GITHUB_STEP_SUMMARY"
+          high=$(jq -r '.metadata.vulnerabilities.high' "$report")
+          critical=$(jq -r '.metadata.vulnerabilities.critical' "$report")
+          if [ "${high:-0}" -gt 0 ] || [ "${critical:-0}" -gt 0 ]; then
+            echo "::warning::${{ matrix.service }} : ${critical} critique(s) / ${high} élevée(s) en dépendances de production (voir ticket de remédiation)"
+          fi
+          exit 0
         working-directory: ecotrack-sjma/services/${{ matrix.service }}
-        continue-on-error: true
 
       - name: 'Upload dependency audit report'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: report-dependency-audit-${{ matrix.service }}
           path: ecotrack-sjma/services/${{ matrix.service }}/reports/security/npm-audit-${{ matrix.service }}.json
-          if-no-files-found: warn
+          if-no-files-found: error
 
   # =========================================================================
   # JOB 3B: SAST - CODEQL
@@ -1898,15 +1918,17 @@ jobs:
 
       - name: 'Analyze with CodeQL'
         uses: github/codeql-action/analyze@v4
-        id: codeql-analyze
+        with:
+          output: results
+          upload: never
 
       - name: 'Upload CodeQL SARIF results'
-        if: always()
+        if: github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: github/codeql-action/upload-sarif@v4
         with:
+          sarif_file: results
           category: 'codeql-ecotrack-sast'
-          wait-for-processing: false
-        continue-on-error: true
+          wait-for-processing: true
 
       - name: 'Collect CodeQL results as artifact'
         if: always()
@@ -1914,7 +1936,7 @@ jobs:
         with:
           name: report-sast-codeql-results
           path: 'results/'
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   # =========================================================================
   # JOB 3C: DAST - OWASP ZAP BASELINE
