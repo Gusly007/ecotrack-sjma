@@ -26,6 +26,19 @@ describe('SignalementController', () => {
     };
   });
 
+  it.each(['getById', 'getHistory'])('%s renvoie 403 pour un signalement appartenant à un autre citoyen', async method => {
+    req.params = { id: '10' };
+    req.headers = { 'x-user-role': 'CITOYEN', 'x-user-id': '1' };
+    service.getById.mockResolvedValue({ id_citoyen: 2 });
+    res.json.mockReturnThis();
+
+    await controller[method](req, res);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledTimes(1);
+    expect(service.getHistory).not.toHaveBeenCalled();
+  });
+
   it('maps filters and returns paginated list', async () => {
     service.getAll.mockResolvedValue({ data: [{ id_signalement: 1 }], pagination: { page: 1, total: 1 } });
     req.query = { page: '2', limit: '5', statut: 'NOUVEAU', id_type: '3', search: 'abc' };
