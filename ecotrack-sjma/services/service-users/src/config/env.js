@@ -170,8 +170,10 @@ const env = {
       return process.env.SMTP_FROM || '"EcoTrack" <noreply@ecotrack.fr>';
     }
   },
+  // URL publique du front, base comprise (ex. https://gusly007.github.io/ecotrack-sjma).
+  // Sert à construire les liens des e-mails : sans elle, ils pointent vers localhost.
   get appUrl() {
-    return process.env.APP_URL || 'http://localhost:5173';
+    return (process.env.APP_URL || 'http://localhost:5173').replace(/\/+$/, '');
   },
   async refreshDbConfig() {
     dbConfigCache = null;
