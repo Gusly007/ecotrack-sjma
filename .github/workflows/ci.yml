@@ -130,7 +130,8 @@ jobs:
       
       # Lance Jest avec couverture
       - name: 'Run Jest tests'
-        run: npm run test:coverage 2>&1 | tee test-output.log
+        shell: bash
+        run: npm run test:coverage -- --passWithNoTests=false 2>&1 | tee test-output.log
         working-directory: ecotrack-sjma/services/service-users
         env:
           # Base de test dans le service postgres ci-dessus
@@ -138,7 +139,6 @@ jobs:
           NODE_ENV: test
           ACCESS_TOKEN_SECRET: test_secret_access
           REFRESH_TOKEN_SECRET: test_secret_refresh
-        continue-on-error: true
       
       - name: 'Show test output'
         if: always()
@@ -246,17 +246,13 @@ jobs:
           DB_NAME: ecotrack_test
           DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
       
-      # Initialiser le schéma de test
-      - name: 'Initialize test database'
-        run: |
-          PGPASSWORD=test_pass psql -h localhost -U test_user -d ecotrack_test -c "CREATE EXTENSION IF NOT EXISTS postgis;"
-          PGPASSWORD=test_pass psql -h localhost -U test_user -d ecotrack_test -f src/db/init-db-pg.sql || echo "Schema init skipped"
-        working-directory: ecotrack-sjma/services/service-containers
-        continue-on-error: true
-      
-      # Lance Jest avec couverture
+      - name: 'Verify migrated container schema'
+        env:
+          DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
+        run: psql "$DATABASE_URL" --set=ON_ERROR_STOP=1 --command='SELECT id_conteneur, ST_SRID(position) FROM conteneur LIMIT 0;'
+
       - name: 'Run Jest tests'
-        run: npm run test:coverage
+        run: npm run test:coverage -- --passWithNoTests=false
         working-directory: ecotrack-sjma/services/service-containers
         env:
           PGHOST: localhost
@@ -265,7 +261,6 @@ jobs:
           PGPASSWORD: test_pass
           PGDATABASE: ecotrack_test
           NODE_ENV: test
-        continue-on-error: true
       
       # Upload couverture
       - name: 'Upload coverage to Codecov'
@@ -458,13 +453,12 @@ jobs:
       
       # Lance Jest avec couverture
       - name: 'Run Jest tests'
-        run: npm run test:coverage
+        run: npm run test:coverage -- --passWithNoTests=false
         working-directory: ecotrack-sjma/services/service-gamifications
         env:
           NODE_ENV: test
           GAMIFICATIONS_DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
           GAMIFICATIONS_AUTO_SCHEMA: true
-        continue-on-error: true
       
       # Upload couverture
       - name: 'Upload coverage to Codecov'
@@ -521,12 +515,11 @@ jobs:
         working-directory: ecotrack-sjma/services/service-iot
       
       - name: 'Run Jest tests'
-        run: npm run test:coverage
+        run: npm run test:coverage -- --passWithNoTests=false
         working-directory: ecotrack-sjma/services/service-iot
         env:
           NODE_ENV: test
           DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
-        continue-on-error: true
       
       - name: 'Upload coverage to Codecov'
         uses: codecov/codecov-action@v5
@@ -707,12 +700,11 @@ jobs:
         working-directory: ecotrack-sjma/services/service-analytics
       
       - name: 'Run Jest tests'
-        run: npm run test:coverage
+        run: npm run test:coverage -- --passWithNoTests=false
         working-directory: ecotrack-sjma/services/service-analytics
         env:
           NODE_ENV: test
           DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
-        continue-on-error: true
       
       - name: 'Upload coverage to Codecov'
         uses: codecov/codecov-action@v5
@@ -1481,11 +1473,10 @@ jobs:
         working-directory: ecotrack-sjma/services/api-gateway
 
       - name: 'Run Jest tests'
-        run: npm run test:coverage
+        run: npm run test:coverage -- --passWithNoTests=false
         working-directory: ecotrack-sjma/services/api-gateway
         env:
           NODE_ENV: test
-        continue-on-error: true
 
       - name: 'Upload coverage artifact'
         if: always()
