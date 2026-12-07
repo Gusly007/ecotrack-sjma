@@ -1951,7 +1951,7 @@ jobs:
       # IGNORE dans .github/zap/rules.tsv sont le bruit du bundle Swagger UI
       # (voir le fichier) ; le gate n'échoue donc que sur de vraies alertes.
       - name: 'Run ZAP Baseline Scan'
-        uses: zaproxy/action-baseline@v0.14.0
+        uses: zaproxy/action-baseline@v0.15.0
         with:
           target: 'http://localhost:3000/health'
           fail_action: true
