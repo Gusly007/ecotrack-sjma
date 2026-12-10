@@ -160,7 +160,7 @@ jobs:
         with:
           files: ./ecotrack-sjma/services/service-users/coverage/coverage-final.json
           flags: unittests
-        continue-on-error: true
+          fail_ci_if_error: false
 
       - name: 'Debug: Check coverage files exist'
         if: always()
@@ -192,7 +192,7 @@ jobs:
         with:
           name: coverage-service-users
           path: ecotrack-sjma/services/service-users/coverage/
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   # =========================================================================
   # JOB 2B: UNIT TESTS - SERVICE-CONTAINERS
@@ -268,7 +268,7 @@ jobs:
         with:
           files: ./ecotrack-sjma/services/service-containers/coverage/coverage-final.json
           flags: unittests-containers
-        continue-on-error: true
+          fail_ci_if_error: false
 
       - name: 'Upload coverage artifact'
         if: always()
@@ -276,7 +276,7 @@ jobs:
         with:
           name: coverage-service-containers
           path: ecotrack-sjma/services/service-containers/coverage/
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   # =========================================================================
   # JOB 2B1: INTEGRATION TESTS - SERVICE-CONTAINERS (Test Pyramid - Level 2)
@@ -466,7 +466,7 @@ jobs:
         with:
           files: ./ecotrack-sjma/services/service-gamifications/coverage/coverage-final.json
           flags: unittests-gamifications
-        continue-on-error: true
+          fail_ci_if_error: false
 
       - name: 'Upload coverage artifact'
         if: always()
@@ -474,7 +474,7 @@ jobs:
         with:
           name: coverage-service-gamifications
           path: ecotrack-sjma/services/service-gamifications/coverage/
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   # =========================================================================
   # JOB 2D: UNIT TESTS - SERVICE-IOT (NEW!)
@@ -526,7 +526,7 @@ jobs:
         with:
           files: ./ecotrack-sjma/services/service-iot/coverage/coverage-final.json
           flags: unittests-iot
-        continue-on-error: true
+          fail_ci_if_error: false
 
       - name: 'Upload coverage artifact'
         if: always()
@@ -534,7 +534,7 @@ jobs:
         with:
           name: coverage-service-iot
           path: ecotrack-sjma/services/service-iot/coverage/
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   # =========================================================================
   # JOB 2D1: INTEGRATION TESTS - SERVICE-IOT (Test Pyramid - Level 2)
@@ -711,7 +711,7 @@ jobs:
         with:
           files: ./ecotrack-sjma/services/service-analytics/coverage/coverage-final.json
           flags: unittests-analytics
-        continue-on-error: true
+          fail_ci_if_error: false
 
       - name: 'Upload coverage artifact'
         if: always()
@@ -719,7 +719,7 @@ jobs:
         with:
           name: coverage-service-analytics
           path: ecotrack-sjma/services/service-analytics/coverage/
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   # =========================================================================
   # JOB 2E1: INTEGRATION TESTS - SERVICE-ANALYTICS (Test Pyramid - Level 2 ~22%)
@@ -912,15 +912,16 @@ jobs:
         working-directory: ecotrack-sjma/frontend
 
       - name: 'Run Vitest coverage'
-        run: npm run test:coverage
+        run: npm run test:coverage -- --coverage.reportOnFailure --reporter=default --reporter=json --outputFile=coverage/test-report.json
         working-directory: ecotrack-sjma/frontend
 
       - name: 'Upload frontend coverage artifact'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: coverage-frontend
           path: ecotrack-sjma/frontend/coverage
-          if-no-files-found: warn
+          if-no-files-found: error
 
   # =========================================================================
   # JOB 2G: INTEGRATION TESTS - PYRAMIDE
@@ -1081,9 +1082,9 @@ jobs:
       - name: 'Run pyramid metrics script'
         run: node scripts/test-pyramid-metrics.mjs
         working-directory: ecotrack-sjma
-        continue-on-error: true
 
       - name: 'Upload pyramid reports'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: report-test-pyramid
@@ -1091,7 +1092,7 @@ jobs:
             ecotrack-sjma/reports/pyramid/report.json
             ecotrack-sjma/reports/pyramid/report.md
             ecotrack-sjma/reports/pyramid/index.html
-          if-no-files-found: warn
+          if-no-files-found: error
 
   # =========================================================================
   # JOB 2F1: UNIT TESTS - SERVICE-ROUTES (Test Pyramid - Level 1 ~94%)
@@ -1128,13 +1129,20 @@ jobs:
           files: ./ecotrack-sjma/services/service-routes/coverage/coverage-final.json
           flags: unit-tests-routes
 
+      - name: 'Inclure le rapport Jest Routes'
+        if: always()
+        working-directory: ecotrack-sjma/services/service-routes
+        run: |
+          mkdir -p coverage
+          cp test-results/test-report.html coverage/test-report.html
+
       - name: 'Upload coverage artifact'
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: coverage-service-routes
           path: ecotrack-sjma/services/service-routes/coverage/
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   ci-contracts:
     name: 'CI - Contrats du workflow'
@@ -1484,7 +1492,7 @@ jobs:
         with:
           name: coverage-api-gateway
           path: ecotrack-sjma/services/api-gateway/coverage/
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   # =========================================================================
   # JOB 2H2: INTEGRATION TESTS - API-GATEWAY (Test Pyramid - Level 2)
@@ -2221,278 +2229,91 @@ jobs:
   # Agrège tous les rapports: Coverage, Test Reports, SAST/DAST
 
   collect-reports:
-    name: ' Collect All Reports'
+    name: 'Collect All Reports'
     runs-on: ubuntu-latest
     if: always()
-    needs: [test, test-containers, test-containers-integration, test-gamifications, test-iot, test-iot-integration, test-analytics, test-analytics-integration, test-analytics-e2e, test-frontend, test-integration, test-pyramid, test-routes-unit, test-routes-integration, test-users-integration, test-api-gateway, test-api-gateway-integration, test-gamifications-integration, test-frontend-integration, security, security-sast, security-dast]
-    
+    needs: [test, test-containers, test-gamifications, test-iot, test-analytics, test-routes-unit, test-api-gateway, test-frontend]
+
     steps:
-      - name: 'Checkout code'
-        uses: actions/checkout@v4
-
-      - name: 'Setup Node.js'
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - name: Télécharger les couvertures et les résultats de cette exécution
+        uses: actions/download-artifact@v4
         with:
-          node-version: '20'
+          pattern: 'coverage-{api-gateway,frontend,service-{analytics,containers,gamifications,iot,routes,users}}'
+          path: reports/coverage
 
-      - name: 'Install system dependencies for canvas'
-        run: sudo apt-get update && sudo apt-get install -y libpixman-1-dev libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev
+      - name: Vérifier les huit producteurs et préparer le bilan
+        if: always()
+        run: node ecotrack-sjma/scripts/verify-ci-reports.cjs
 
-      - name: 'Create reports directory'
-        run: mkdir -p reports/{coverage,tests,security}
-
-      - name: ' DEBUG: List all artifacts available'
+      - name: Archiver les rapports disponibles
+        if: always()
         run: |
-          echo "=========================================="
-          echo " Looking for coverage directories..."
-          echo "=========================================="
-          echo ""
-          echo "Backend services:"
-          find ecotrack-sjma/services -type d -name "coverage" 2>/dev/null | while read dir; do
-            echo "  ✓ $dir"
-          done
-          echo ""
-          echo "Frontend:"
-          if [ -d "ecotrack-sjma/frontend/coverage" ]; then
-            echo "  ✓ ecotrack-sjma/frontend/coverage"
-          else
-            echo "  ✗ frontend/coverage not found"
-          fi
-          echo ""
-          echo "Reports:"
-          ls -la reports/ 2>/dev/null || echo "  (No reports yet)"
-          echo "=========================================="
+          mkdir -p archives
+          cd reports/coverage
+          tar -czf ../../archives/coverage-all.tar.gz .
+          tar -czf ../../archives/coverage-backend.tar.gz coverage-service-* coverage-api-gateway
+          tar -czf ../../archives/coverage-frontend.tar.gz coverage-frontend
 
-
-      # ===== COLLECT COVERAGE REPORTS =====
-      - name: 'Install dependencies for coverage collection'
-        run: |
-          echo "Installing dependencies for coverage..."
-          for service in service-users service-containers service-gamifications service-routes service-iot service-analytics api-gateway; do
-            if [ -d "ecotrack-sjma/services/$service" ]; then
-              echo "  → Installing $service..."
-              npm ci --prefix ecotrack-sjma/services/$service 2>&1 | tail -5 || echo "  ⚠ Failed to install $service"
-            fi
-          done
-
-      - name: 'Generate coverage reports'
-        run: |
-          echo "Generating coverage reports..."
-          for service in service-users service-containers service-gamifications service-routes service-iot service-analytics api-gateway; do
-            if [ -d "ecotrack-sjma/services/$service" ]; then
-              echo "  → Testing $service..."
-              cd ecotrack-sjma/services/$service
-              npm run test:coverage 2>&1 | grep -E '(PASS|FAIL|coverage)' | head -10 || true
-              if [ -d "coverage" ]; then
-                echo "    ✓ Coverage found, copying..."
-                cp -r coverage ../../../../reports/coverage/${service} 2>/dev/null || true
-              else
-                echo "    ⚠ No coverage directory found"
-              fi
-              cd ../../../../
-            fi
-          done
-        continue-on-error: true
-
-      # ===== COLLECT FRONTEND COVERAGE =====
-      - name: 'Generate frontend coverage'
-        run: |
-          echo "Generating frontend coverage..."
-          cd ecotrack-sjma/frontend
-          npm ci 2>&1 | tail -3 || echo "⚠ Failed to install frontend deps"
-          npm run test:coverage 2>&1 | grep -E '(PASS|FAIL|coverage)' | head -10 || true
-          if [ -d "coverage" ]; then
-            echo "  ✓ Frontend coverage found, copying..."
-            cp -r coverage ../../reports/coverage/frontend
-          else
-            echo "  ⚠ No frontend coverage directory found"
-          fi
-        continue-on-error: true
-
-      # ===== UPLOAD CONSOLIDATED REPORTS =====
-      - name: 'Upload consolidated coverage reports'
+      - name: Publier reports-coverage-all
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: reports-coverage-all
           path: reports/coverage/
-          if-no-files-found: ignore
+          if-no-files-found: error
 
-      - name: 'Debug: List coverage directories'
-        if: always()
-        run: |
-          echo "Coverage directories found:"
-          find ecotrack-sjma/services -type d -name "coverage" 2>/dev/null | head -20
-          echo ""
-          echo "Reports coverage directories:"
-          find reports -type d 2>/dev/null | head -20
-
-      - name: 'Upload service-specific coverage'
+      - name: Publier coverage-backend-all-services
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: coverage-backend-all-services
           path: |
-            ecotrack-sjma/services/*/coverage/
-          if-no-files-found: ignore
+            reports/coverage/coverage-service-*/
+            reports/coverage/coverage-api-gateway/
+          if-no-files-found: error
 
-      - name: 'Upload frontend coverage'
+      - name: Publier coverage-frontend-all
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: coverage-frontend-all
-          path: ecotrack-sjma/frontend/coverage/
-          if-no-files-found: ignore
+          path: reports/coverage/coverage-frontend/
+          if-no-files-found: error
 
-      # ===== GENERATE TEST REPORTS WITH JSON OUTPUT =====
-      - name: 'Generate test reports (JSON format)'
-        run: |
-          echo "Generating test reports in JSON format..."
-          for service in service-users service-containers service-gamifications service-routes service-iot service-analytics api-gateway; do
-            if [ -d "ecotrack-sjma/services/$service" ]; then
-              echo "  → Generating tests for $service..."
-              mkdir -p ecotrack-sjma/services/$service/test-results
-              cd ecotrack-sjma/services/$service
-              npm test -- --json --outputFile=test-results/test-report.json 2>&1 | tail -5 || true
-              cd ../../../../
-            fi
-          done
-        continue-on-error: true
-
-      - name: 'Generate frontend test reports'
-        run: |
-          echo "Generating frontend test reports..."
-          mkdir -p ecotrack-sjma/frontend/test-results
-          cd ecotrack-sjma/frontend
-          npm run test -- --reporter=json --outputFile=test-results/test-report.json 2>&1 | tail -5 || true
-        continue-on-error: true
-
-      # ===== FINAL VERIFICATION & UPLOAD ALL ARTIFACTS =====
-      - name: 'Final artifact verification'
-        if: always()
-        run: |
-          echo "=========================================="
-          echo "📊 ARTIFACT VERIFICATION REPORT"
-          echo "=========================================="
-          
-          echo ""
-          echo "✅ COVERAGE REPORTS:"
-          find ecotrack-sjma/services ecotrack-sjma/frontend -type d -name "coverage" 2>/dev/null | while read dir; do
-            size=$(du -sh "$dir" 2>/dev/null | cut -f1)
-            echo "   ✓ $dir ($size)"
-          done
-          
-          echo ""
-          echo "✅ TEST REPORTS:"
-          find ecotrack-sjma/services ecotrack-sjma/frontend -type f -name "test-report.json" -o -name "junit.xml" 2>/dev/null | while read file; do
-            size=$(wc -c < "$file" 2>/dev/null | numfmt --to=iec-i --suffix=B 2>/dev/null || echo "$(wc -c < "$file") bytes")
-            echo "   ✓ $file ($size)"
-          done
-          
-          echo ""
-          echo "✅ COVERAGE DIRECTORIES SUMMARY:"
-          du -sh reports/coverage/* 2>/dev/null || echo "   ⚠ No consolidated coverage yet"
-          
-          echo ""
-          echo "=========================================="
-
-      - name: 'Create downloadable archives'
-        if: always()
-        run: |
-          echo "Creating archives for easy download..."
-          mkdir -p archives
-          
-          # Coverage archive
-          if [ -d "reports/coverage" ] && [ "$(ls -A reports/coverage/)" ]; then
-            tar -czf archives/coverage-all.tar.gz -C reports coverage/ 2>/dev/null && echo "✓ coverage-all.tar.gz"
-          fi
-          
-          # Backend coverage archive
-          if find ecotrack-sjma/services -type d -name "coverage" | grep -q .; then
-            tar -czf archives/coverage-backend.tar.gz ecotrack-sjma/services/*/coverage/ 2>/dev/null && echo "✓ coverage-backend.tar.gz"
-          fi
-          
-          # Frontend coverage archive
-          if [ -d "ecotrack-sjma/frontend/coverage" ] && [ "$(ls -A ecotrack-sjma/frontend/coverage/)" ]; then
-            tar -czf archives/coverage-frontend.tar.gz ecotrack-sjma/frontend/coverage/ 2>/dev/null && echo "✓ coverage-frontend.tar.gz"
-          fi
-          
-          echo "Archives created in archives/ directory"
-        continue-on-error: true
-
-      - name: 'Upload coverage archives'
+      - name: Publier coverage-archives-compressed
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: coverage-archives-compressed
           path: archives/
-          if-no-files-found: ignore
+          if-no-files-found: error
 
-      - name: 'Upload all test reports from services'
+      - name: Publier report-tests-all-services
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: report-tests-all-services
           path: |
-            ecotrack-sjma/services/*/test-results/
-            ecotrack-sjma/services/*/reports/
-          if-no-files-found: ignore
+            reports/tests/service-*/
+            reports/tests/api-gateway/
+          if-no-files-found: error
 
-      - name: 'Upload frontend test reports'
+      - name: Publier report-tests-frontend
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: report-tests-frontend
-          path: |
-            ecotrack-sjma/frontend/test-results/
-            ecotrack-sjma/frontend/reports/
-          if-no-files-found: ignore
+          path: reports/tests/frontend/
+          if-no-files-found: error
 
-      - name: 'Create final artifact summary'
-        if: always()
-        run: |
-          cat > artifact-summary.txt << 'EOF'
-          ========================================
-          ECOTRACK CI/CD ARTIFACT SUMMARY
-          ========================================
-          
-          COVERAGE ARTIFACTS:
-          - reports-coverage-all: All consolidated coverage reports
-          - coverage-backend-all-services: Individual service coverage directories
-          - coverage-frontend-all: Frontend coverage report
-          - coverage-archives-compressed: Compressed tar.gz files for easy download
-          
-          TEST ARTIFACTS:
-          - report-tests-all-services: All backend service test reports (JSON)
-          - report-tests-frontend: Frontend test reports (JSON)
-          - report-integration-*: Individual integration test reports
-          - report-e2e-service-containers: E2E test reports
-          
-          SECURITY ARTIFACTS:
-          - report-dependency-audit-*: npm audit reports for each service (7 total)
-          - report-sast-codeql-results: CodeQL SAST analysis results
-          - report-dast-zap: OWASP ZAP DAST scan results
-          
-          MISC ARTIFACTS:
-          - report-test-pyramid: Test pyramid metrics and analysis
-          
-          DOWNLOAD INSTRUCTIONS:
-          1. Go to GitHub Actions run
-          2. Scroll to "Artifacts" section
-          3. Click on artifact name to download
-          4. For tar.gz files: tar -xzf <file>.tar.gz to extract
-          
-          ========================================
-          EOF
-          cat artifact-summary.txt
-      
-      - name: 'Upload artifact summary'
+      - name: Publier ARTIFACT-SUMMARY
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ARTIFACT-SUMMARY
-          path: artifact-summary.txt
-          if-no-files-found: ignore
+          path: reports/artifact-summary.txt
+          if-no-files-found: error
 
   # =========================================================================
   # JOB 4: BUILD DOCKER - TOUS LES SERVICES
