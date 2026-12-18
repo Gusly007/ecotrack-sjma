@@ -1,5 +1,8 @@
 module.exports = {
   testEnvironment: 'node',
+  testResultsProcessor: process.env.GITHUB_JOB === 'test-analytics'
+    ? '<rootDir>/../../scripts/write-ci-jest-report.cjs'
+    : undefined,
   setupFiles: ['<rootDir>/__tests__/setup.js'],
   testMatch: ['**/__tests__/**/*.test.js'],
   collectCoverageFrom: [
