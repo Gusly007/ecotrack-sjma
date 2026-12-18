@@ -11,8 +11,8 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage --passWithNoTests",
-    "test:integration": "vitest run __tests__/integration --passWithNoTests",
-    "test:e2e": "vitest run src/__tests__/e2e --passWithNoTests",
+    "test:integration": "vitest run src/__tests__/integration",
+    "test:e2e": "vitest run src/__tests__/e2e",
     "lint:lighthouse": "lighthouse http://localhost:4173/ecotrack-sjma/ --output html --output-path ./reports/performance/lighthouse.html --chrome-flags='--headless --no-sandbox'"
   },
   "dependencies": {
