@@ -882,6 +882,8 @@ jobs:
   lint-mobile:
     name: 'Lint mobile - Agent et Citoyen'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
       - name: 'Checkout code'
@@ -912,6 +914,8 @@ jobs:
   test-frontend:
     name: 'Unit Tests - frontend'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     needs: [lint, lint-mobile]
 
     steps:
@@ -1131,6 +1135,8 @@ jobs:
   test-routes-unit:
     name: 'Unit Tests - service-routes'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: 'Checkout code'
         uses: actions/checkout@v4
@@ -1175,6 +1181,8 @@ jobs:
   ci-contracts:
     name: 'CI - Contrats du workflow'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     needs: [lint, lint-mobile, test-routes-unit]
     steps:
       - uses: actions/checkout@v4
@@ -1189,6 +1197,7 @@ jobs:
   scrum13-gate:
     name: 'CI - Contrôles requis'
     runs-on: ubuntu-latest
+    permissions: {}
     if: ${{ always() }}
     needs: [lint, lint-mobile, test-routes-unit, test-routes-integration, test-routes-e2e, security-dast, ci-contracts]
     steps:
@@ -2247,6 +2256,8 @@ jobs:
   collect-reports:
     name: 'Collect All Reports'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     if: always()
     needs: [test, test-containers, test-gamifications, test-iot, test-analytics, test-routes-unit, test-api-gateway, test-frontend]
 
