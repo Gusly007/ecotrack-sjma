@@ -46,7 +46,8 @@ describe('Avatar Service', () => {
       });
 
       expect(sharp).toHaveBeenCalledTimes(3);
-      expect(fs.unlink).toHaveBeenCalledWith('storage/temp/avatar.png');
+      // Le service reconstruit le chemin temporaire en absolu (anti path traversal).
+      expect(fs.unlink).toHaveBeenCalledWith(path.resolve('storage/temp/avatar.png'));
       expect(result).toEqual({
         original: '/avatars/original/1.png',
         thumbnail: '/avatars/thumbnails/1.png',
@@ -67,7 +68,7 @@ describe('Avatar Service', () => {
         filename: 'bad.png'
       })).rejects.toThrow('sharp failure');
 
-      expect(fs.unlink).toHaveBeenCalledWith('storage/temp/bad.png');
+      expect(fs.unlink).toHaveBeenCalledWith(path.resolve('storage/temp/bad.png'));
     });
   });
 

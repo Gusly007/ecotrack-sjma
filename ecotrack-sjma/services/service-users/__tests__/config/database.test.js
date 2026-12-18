@@ -16,7 +16,14 @@ describe('config/database', () => {
 
     const mod = await import('../../src/config/database.js');
 
-    expect(Pool).toHaveBeenCalledWith({ connectionString: 'postgres://test' });
+    // Les délais d'expiration font partie du durcissement OWASP : le test
+    // les vérifie pour qu'un retrait accidentel soit détecté.
+    expect(Pool).toHaveBeenCalledWith({
+      connectionString: 'postgres://test',
+      connectionTimeoutMillis: 5000,
+      idleTimeoutMillis: 30000,
+      statement_timeout: 10000,
+    });
     expect(on).toHaveBeenCalledWith('error', expect.any(Function));
     expect(on).toHaveBeenCalledWith('connect', expect.any(Function));
     expect(mod.default).toBe(poolInstance);
