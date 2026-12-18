@@ -1,7 +1,7 @@
 {
   "name": "service-iot",
   "version": "1.0.0",
-  "description": "Microservice IoT EcoTrack - Réception et traitement des données capteurs",
+  "description": "Microservice IoT EcoTrack - RÃ©ception et traitement des donnÃ©es capteurs",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
@@ -10,7 +10,7 @@
     "test:unit": "jest __tests__/unit --runInBand",
     "test:integration": "jest __tests__/integration --runInBand --passWithNoTests",
     "test:e2e": "jest __tests__/e2e --runInBand --passWithNoTests",
-    "test:coverage": "jest __tests__/unit __tests__/integration --coverage --runInBand --collectCoverageFrom='src/**/*.js' --coverageReporters=html --coverageReporters=text --passWithNoTests"
+    "test:coverage": "jest __tests__/unit __tests__/integration --coverage --runInBand --collectCoverageFrom='src/**/*.js' --coverageReporters=html --coverageReporters=text"
   },
   "keywords": [],
   "author": "",

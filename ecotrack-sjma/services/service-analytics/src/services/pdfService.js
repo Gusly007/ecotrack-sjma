@@ -397,8 +397,8 @@ class PDFService {
    * Rapport d'Impact Environnemental (avec graphiques)
    */
   static async generateEnvironmentalReport(data, period = 'week') {
-    return new Promise(async (resolve, reject) => {
-      try {
+    return new Promise((resolve, reject) => {
+      const render = async () => {
         const safePeriod = sanitizeSegment(period, 'week');
         const fileName = `environmental_${safePeriod}_${Date.now()}.pdf`;
         const filePath = safeReportsPath(fileName);
@@ -409,6 +409,8 @@ class PDFService {
 
         const doc = new PDFDocument({ size: 'A4', margins: { top: 50, bottom: 50, left: 50, right: 50 } });
         const stream = fs.createWriteStream(filePath);
+        stream.once('error', reject);
+        doc.on('error', reject);
         doc.pipe(stream);
 
         // Header
@@ -525,12 +527,10 @@ class PDFService {
         }
 
         this._addFooter(doc);
+        stream.once('finish', () => resolve({ filePath, fileName, url: `/reports/${fileName}`, size: fs.statSync(filePath).size }));
         doc.end();
-        stream.on('finish', () => resolve({ filePath, fileName, url: `/reports/${fileName}`, size: fs.statSync(filePath).size }));
-        stream.on('error', reject);
-      } catch (error) {
-        reject(error);
-      }
+      };
+      render().catch(reject);
     });
   }
 

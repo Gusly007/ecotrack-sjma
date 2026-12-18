@@ -6,9 +6,9 @@ import Footer from '../../components/layout/Footer';
 export default function ActivateAccountPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const email = searchParams.get('email');
+  // Le jeton d'invitation suffit : le serveur en déduit le compte à activer.
   const token = searchParams.get('token');
-  
+
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -17,10 +17,10 @@ export default function ActivateAccountPage() {
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
-    if (!email || !token) {
+    if (!token) {
       setError('Lien d\'activation invalide');
     }
-  }, [email, token]);
+  }, [token]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -39,18 +39,15 @@ export default function ActivateAccountPage() {
     setLoading(true);
 
     try {
-      await authService.activateAccount({
-        email,
-        token,
-        newPassword
-      });
-      
+      await authService.activateAccount({ token, newPassword });
+
       setSuccess(true);
       setTimeout(() => {
         navigate('/login');
       }, 3000);
     } catch (err) {
-      setError(err.response?.data?.message || 'Erreur lors de l\'activation du compte');
+      const data = err.response?.data;
+      setError(data?.error || data?.message || 'Erreur lors de l\'activation du compte');
     } finally {
       setLoading(false);
     }
@@ -92,16 +89,6 @@ export default function ActivateAccountPage() {
 
           <form onSubmit={handleSubmit}>
             <div className="form-group">
-              <label>Email</label>
-              <input 
-                type="email" 
-                className="form-input" 
-                value={email || ''} 
-                disabled 
-              />
-            </div>
-
-            <div className="form-group">
               <label>Nouveau mot de passe</label>
               <div className="input-group">
                 <input 
@@ -138,7 +125,7 @@ export default function ActivateAccountPage() {
             <button 
               type="submit" 
               className="btn-primary"
-              disabled={loading || !email || !token}
+              disabled={loading || !token}
             >
               {loading ? (
                 <>

@@ -1,0 +1,11 @@
+# ZAP rules for the EcoTrack DAST baseline (gateway /health scan).
+# Alerts below came from the Swagger UI bundle and do not concern our API.
+# Format: ruleid<TAB>action<TAB>description (ZAP requires 3 tab-separated fields)
+90033	IGNORE	Loosely Scoped Cookie (Swagger UI, not our API)
+10003	IGNORE	Vulnerable JS Library (swagger-ui-bundle.js dependency)
+10049	IGNORE	Non-Storable Content (401/301 from Swagger UI)
+10055	IGNORE	CSP no fallback (Swagger UI)
+10094	IGNORE	Base64 Disclosure (Swagger UI static assets)
+10096	IGNORE	Timestamp Disclosure - Unix (Swagger UI static assets)
+10109	IGNORE	Modern Web Application (SPA detection, informational)
+90005	IGNORE	Sec-Fetch-Dest missing (ZAP scanner request itself)

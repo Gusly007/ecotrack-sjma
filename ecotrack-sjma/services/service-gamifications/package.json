@@ -1,7 +1,7 @@
 {
   "name": "service-gamifications",
   "version": "1.0.0",
-  "description": "Microservice de gamification (points, badges, défis)",
+  "description": "Microservice de gamification (points, badges, dÃ©fis)",
   "main": "index.js",
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "start": "node src/index.js",
     "test": "cross-env NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules jest --runInBand",
     "test:watch": "cross-env NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules jest --watch",
-    "test:coverage": "cross-env NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules jest __tests__/unit __tests__/integration --coverage --passWithNoTests",
+    "test:coverage": "cross-env NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules jest __tests__/unit __tests__/integration --coverage",
     "test:integration": "cross-env NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules jest __tests__/integration --runInBand --passWithNoTests",
     "test:e2e": "cross-env NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules jest __tests__/e2e --runInBand --passWithNoTests"
   },

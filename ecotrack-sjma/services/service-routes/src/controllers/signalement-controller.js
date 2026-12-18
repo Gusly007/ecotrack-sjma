@@ -62,7 +62,7 @@ class SignalementController {
   getById = async (req, res) => {
     try {
       const signalement = await this.service.getById(parseInt(req.params.id));
-      const denied = this._denyCitoyenForeignSignalement(req, signalement);
+      const denied = this._denyCitoyenForeignSignalement(req, res, signalement);
       if (denied) return denied;
       return res.json(ApiResponse.success(signalement));
     } catch (error) {
@@ -75,7 +75,7 @@ class SignalementController {
     try {
       const id = parseInt(req.params.id, 10);
       const signalement = await this.service.getById(id);
-      const denied = this._denyCitoyenForeignSignalement(req, signalement);
+      const denied = this._denyCitoyenForeignSignalement(req, res, signalement);
       if (denied) return denied;
       const history = await this.service.getHistory(id);
       return res.json(ApiResponse.success(history));
@@ -86,7 +86,7 @@ class SignalementController {
   };
 
   // BOLA : un CITOYEN ne peut lire que ses propres signalements (détail + historique).
-  _denyCitoyenForeignSignalement(req, signalement) {
+  _denyCitoyenForeignSignalement(req, res, signalement) {
     const callerRole = req.headers?.['x-user-role'];
     if (callerRole !== 'CITOYEN') return null;
     const callerId = parseInt(req.headers?.['x-user-id'], 10);
