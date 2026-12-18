@@ -88,6 +88,43 @@ export const AuthRepository = {
     await pool.query('DELETE FROM password_reset_tokens WHERE token = $1', [token]);
   },
 
+  // Invitations des comptes créés par l'ADMIN (SCRUM-5). Table distincte des
+  // réinitialisations : « Mot de passe oublié » ne peut pas écraser une invitation.
+  // Une seule invitation par compte : en réinviter un remplace l'ancien jeton.
+  async createInvitationToken(userId, tokenHash, ttlHours) {
+    const result = await pool.query(
+      `INSERT INTO account_invitation_tokens (id_utilisateur, token_hash, expires_at)
+       VALUES ($1, $2, NOW() + make_interval(hours => $3))
+       ON CONFLICT (id_utilisateur) DO UPDATE
+         SET token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at, created_at = NOW()
+       RETURNING id_utilisateur`,
+      [userId, tokenHash, ttlHours]
+    );
+    return result.rows[0];
+  },
+
+  // Réclame le jeton en une seule requête : deux activations simultanées ne
+  // peuvent pas toutes les deux le consommer.
+  async consumeInvitationToken(tokenHash) {
+    const result = await pool.query(
+      `DELETE FROM account_invitation_tokens
+       WHERE token_hash = $1 AND expires_at > NOW()
+       RETURNING id_utilisateur`,
+      [tokenHash]
+    );
+    return result.rows[0];
+  },
+
+  async setPasswordForActiveUser(userId, hashedPassword) {
+    const result = await pool.query(
+      `UPDATE UTILISATEUR SET password_hash = $1
+       WHERE id_utilisateur = $2 AND deleted_at IS NULL
+       RETURNING id_utilisateur`,
+      [hashedPassword, userId]
+    );
+    return result.rows[0];
+  },
+
   async updateUserMfaSetupSecret(userId, secret) {
     const result = await pool.query(
       `UPDATE UTILISATEUR 

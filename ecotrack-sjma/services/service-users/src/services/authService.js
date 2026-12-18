@@ -18,10 +18,46 @@ const generateNumericCode = (digits = 6) => {
 
 const ACTIVATION_TTL_MS = 30 * 60 * 1000;
 
+// Validité du lien d'invitation des comptes créés par l'ADMIN. Plus longue que
+// la réinitialisation (1 h) : l'invité ne lit pas forcément ses e-mails le jour
+// même. Passé ce délai, « Mot de passe oublié » envoie un nouveau lien.
+export const INVITATION_TTL_HOURS = 72;
+
+const INVALID_INVITATION = "Lien d'activation invalide ou expiré";
+
+const badRequest = (message) => Object.assign(new Error(message), { status: 400 });
+
+// Seule l'empreinte du jeton est stockée : une fuite de la table ne permet pas
+// d'activer une invitation en attente. Le jeton lui-même n'existe que dans l'e-mail.
+const hashInvitationToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
 /**
- * Inscrire un nouvel utilisateur
+ * Émet le jeton d'invitation et envoie l'e-mail. Best-effort : le compte existe
+ * déjà, un échec ici ne doit pas faire croire à l'ADMIN que la création a
+ * échoué. Le booléen renvoyé lui permet d'afficher un avertissement.
  */
-export const registerUser = async (email, nom, prenom, password, role = 'CITOYEN') => {
+const sendInvitation = async (user, prenom, nom, role) => {
+  try {
+    const token = crypto.randomBytes(32).toString('hex');
+    await AuthRepository.createInvitationToken(user.id_utilisateur, hashInvitationToken(token), INVITATION_TTL_HOURS);
+    const result = await sendAdminCreatedUserEmail(user.email, prenom, nom, role, token, INVITATION_TTL_HOURS);
+    return result?.success === true;
+  } catch (err) {
+    logger.error({ err: err?.message }, 'registerUser: invitation non envoyée');
+    return false;
+  }
+};
+
+/**
+ * Créer un compte pour un futur utilisateur (réservé à l'ADMIN, SCRUM-5).
+ *
+ * L'ADMIN ne choisit plus de mot de passe : celui qu'il saisissait partait en
+ * clair dans l'e-mail et dans le lien d'activation, n'expirait jamais et rien
+ * n'obligeait à le changer. Le compte reçoit un secret aléatoire que personne
+ * ne connaît, et l'utilisateur choisit son mot de passe depuis un lien
+ * d'invitation à usage unique (POST /auth/activate).
+ */
+export const registerUser = async (email, nom, prenom, role = 'CITOYEN') => {
   try {
     // Vérifier si l'utilisateur existe déjà
     const existingUser = await AuthRepository.findUserByEmailOrPrenom(email, prenom);
@@ -30,27 +66,11 @@ export const registerUser = async (email, nom, prenom, password, role = 'CITOYEN
       error.status = 409;
       throw error;
     }
-    
-    if (!password || password.length < 6) {
-      throw new Error('Le mot de passe doit contenir au moins 6 caractères');
-    }
-    // Hasher le mot de passe
-    const hashedPassword = await hashPassword(password);
-    // Créer l'utilisateur dans la base de données
+
+    // Aucune connexion possible tant que l'invitation n'est pas acceptée.
+    const hashedPassword = await hashPassword(crypto.randomBytes(32).toString('hex'));
     const newUser = await AuthRepository.insertUser(email, nom, prenom, hashedPassword, role);
-    // Générer les tokens JWT
-    const accessToken = generateToken(newUser.id_utilisateur, newUser.role_par_defaut);
-    const refreshToken = generateRefreshToken(newUser.id_utilisateur);
-
-    await sessionService.limitConcurrentSessions(newUser.id_utilisateur);
-    await sessionService.storeRefreshToken(newUser.id_utilisateur, refreshToken);
-
-    // Envoyer email de création de compte par admin
-    try {
-      await sendAdminCreatedUserEmail(email, prenom, nom, role, password);
-    } catch (_) {
-      // ignore email failures
-    }
+    const invitationSent = await sendInvitation({ ...newUser, email: newUser.email ?? email }, prenom, nom, role);
 
     // Audit (best-effort)
     try {
@@ -59,11 +79,7 @@ export const registerUser = async (email, nom, prenom, password, role = 'CITOYEN
       // ignore audit failures
     }
 
-    return {
-      user: newUser,
-      accessToken,
-      refreshToken
-    };
+    return { user: newUser, invitationSent };
   } catch (err) {
     try {
       await auditService.logAction(null, 'USER_REGISTER_FAILED', 'UTILISATEUR', null);
@@ -352,21 +368,35 @@ export const resetPassword = async (token, newPassword) => {
 };
 
 /**
- * Activer un compte utilisateur avec mot de passe temporaire
+ * Activer un compte créé par l'ADMIN : l'invité choisit son mot de passe.
+ *
+ * Le jeton du lien d'invitation est la seule preuve acceptée, et le compte
+ * modifié est celui du jeton. L'ancienne version prenait l'e-mail du corps de
+ * la requête sans jamais vérifier le jeton : sur cette route publique,
+ * n'importe qui pouvait changer le mot de passe de n'importe quel compte.
+ * Seuls les jetons d'invitation sont acceptés, pas ceux de réinitialisation.
  */
-export const activateAccount = async (email, token, newPassword) => {
-  const user = await AuthRepository.findUserByEmail(email);
-  
-  if (!user) {
-    throw new Error('Utilisateur non trouvé');
+export const activateAccount = async (token, newPassword) => {
+  if (typeof newPassword !== 'string' || newPassword.length < 6) {
+    throw badRequest('Le mot de passe doit contenir au moins 6 caractères');
+  }
+  if (typeof token !== 'string' || token.length === 0) {
+    throw badRequest(INVALID_INVITATION);
   }
 
-  if (newPassword.length < 6) {
-    throw new Error('Le mot de passe doit contenir au moins 6 caractères');
-  }
-
+  // Hachage avant de consommer le jeton : la fenêtre entre les deux reste courte.
   const hashedPassword = await hashPassword(newPassword);
-  await AuthRepository.updatePassword(email, hashedPassword);
+
+  const invitation = await AuthRepository.consumeInvitationToken(hashInvitationToken(token));
+  if (!invitation) {
+    throw badRequest(INVALID_INVITATION);
+  }
+
+  // Compte supprimé entre-temps (suppression logique) : ne pas annoncer un succès.
+  const updated = await AuthRepository.setPasswordForActiveUser(invitation.id_utilisateur, hashedPassword);
+  if (!updated) {
+    throw badRequest(INVALID_INVITATION);
+  }
 
   return { message: 'Compte activé avec succès' };
 };
@@ -377,8 +407,8 @@ export const activateAccount = async (email, token, newPassword) => {
 // 2) POST /auth/citoyen/verify-activation → valide code, active, renvoie JWT
 // 3) POST /auth/citoyen/resend-activation → régénère et renvoie un code
 //
-// Admin/manager continuent d'utiliser registerUser() qui auto-active et
-// envoie un mot de passe temporaire. Aucune intersection.
+// Les comptes créés par l'ADMIN passent par registerUser(), qui envoie un lien
+// d'invitation (jeton à usage unique). Aucune intersection.
 // ====================================================================
 
 export const registerCitoyen = async (email, nom, prenom, password) => {

@@ -1,7 +1,7 @@
 {
   "name": "service-iot",
   "version": "1.0.0",
-  "description": "Microservice IoT EcoTrack - Réception et traitement des données capteurs",
+  "description": "Microservice IoT EcoTrack - RÃ©ception et traitement des donnÃ©es capteurs",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",

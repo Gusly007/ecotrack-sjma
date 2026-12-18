@@ -17,7 +17,7 @@ const emailBackupCodes = async (email, backupCodes) => {
   }
   try {
     return await sendMfaBackupCodesEmail(email, backupCodes);
-  } catch (err) {
+  } catch {
     logger.warn('[MFA] Échec envoi email codes de secours');
     return { success: false };
   }
@@ -96,7 +96,7 @@ export const completeSetupAndLogin = async (req, res, next) => {
 
     try {
       await auditService.logLoginAttempt(user.email, true, req.ip);
-    } catch (_) { /* audit best-effort */ }
+    } catch { /* audit best-effort */ }
 
     res.json({
       message: 'MFA activé et connexion réussie',
@@ -137,7 +137,7 @@ export const loginWithMfa = async (req, res, next) => {
 
     try {
       await auditService.logLoginAttempt(user.email, true, req.ip);
-    } catch (_) { /* audit best-effort */ }
+    } catch { /* audit best-effort */ }
 
     res.json({
       message: 'Login successful',

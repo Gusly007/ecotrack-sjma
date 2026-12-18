@@ -1,7 +1,7 @@
 module.exports = {
   testEnvironment: 'node',
   testMatch: [
-    '<rootDir>/__tests__/**/*.test.js'
+    '**/__tests__/**/*.test.js'
   ],
   collectCoverageFrom: [
     'src/**/*.js',
@@ -11,7 +11,6 @@ module.exports = {
   ],
   coverageReporters: ['html', 'text', 'lcov', 'json'],
   testTimeout: 10000,
-  passWithNoTests: true,
   reporters: [
     'default',
     ['jest-html-reporter', {

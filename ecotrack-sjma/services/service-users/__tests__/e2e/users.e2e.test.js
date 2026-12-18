@@ -1,104 +1,44 @@
-/**
- * E2E Tests for Users Service
- */
-
 import request from 'supertest';
 import app from '../../src/index.js';
+import { createTestUser } from './userFixture.js';
 
-describe('Users E2E', () => {
-  let token = '';
+describe('Parcours du compte administrateur', () => {
+  let admin;
+  beforeAll(async () => { admin = await createTestUser('ADMIN'); });
+  afterAll(async () => { if (admin) await admin.remove(); });
 
-  it('login with valid credentials', async () => {
-    const res = await request(app).post('/auth/login')
-      .send({ email: 'admin@ecotrack.dev', password: 'admin123' });
-    expect(res.status).toBeDefined();
-    if (res.status === 200) token = res.body?.token || res.body?.data?.token;
+  it('demande le second facteur après un mot de passe valide', async () => {
+    const response = await request(app).post('/auth/login')
+      .send({ email: admin.email, password: admin.password }).expect(200);
+    expect(response.body.requiresMFA).toBe(true);
+    expect(response.body.mfaToken).toEqual(expect.any(String));
   });
 
-  it('reject login with invalid credentials', async () => {
-    const res = await request(app).post('/auth/login')
-      .send({ email: 'admin@ecotrack.dev', password: 'wrong' });
-    expect(res.status).toBeGreaterThanOrEqual(401);
+  it('refuse un mot de passe incorrect', async () => {
+    await request(app).post('/auth/login').send({ email: admin.email, password: 'incorrect' }).expect(401);
   });
 
-  it('get user profile', async () => {
-    if (!token) return;
-    const res = await request(app).get('/auth/profile')
-      .set('Authorization', `Bearer ${token}`);
-    expect(res.status).toBeDefined();
+  it('retrouve le profil du compte connecté', async () => {
+    const response = await request(app).get('/users/profile').set('Authorization', admin.authorization).expect(200);
+    expect(response.body.data.email).toBe(admin.email);
   });
 
-  it('get all users', async () => {
-    if (!token) return;
-    const res = await request(app).get('/users')
-      .set('Authorization', `Bearer ${token}`).query({ limit: 10 });
-    expect(res.status).toBeDefined();
+  it.each([
+    ['pagination', { limit: 10 }], ['rôle', { role: 'ADMIN' }],
+    ['statut', { est_active: true }], ['recherche', { search: 'ci-' }],
+  ])('accepte le filtre de liste %s', async (_label, query) => {
+    await request(app).get('/users').set('Authorization', admin.authorization).query(query).expect(200);
   });
 
-  it('filter users by role', async () => {
-    if (!token) return;
-    const res = await request(app).get('/users')
-      .set('Authorization', `Bearer ${token}`).query({ role: 'ADMIN' });
-    expect(res.status).toBeDefined();
+  it('retourne les statistiques du compte', async () => {
+    await request(app).get(`/users/${admin.id}/stats`).set('Authorization', admin.authorization).expect(200);
   });
 
-  it('filter users by status', async () => {
-    if (!token) return;
-    const res = await request(app).get('/users')
-      .set('Authorization', `Bearer ${token}`).query({ statut: 'ACTIF' });
-    expect(res.status).toBeDefined();
+  it('retourne les rôles du compte à un administrateur', async () => {
+    await request(app).get(`/admin/roles/users/${admin.id}`).set('Authorization', admin.authorization).expect(200);
   });
 
-  it('search users', async () => {
-    if (!token) return;
-    const res = await request(app).get('/users')
-      .set('Authorization', `Bearer ${token}`).query({ search: 'admin' });
-    expect(res.status).toBeDefined();
-  });
-
-  it('get user stats', async () => {
-    if (!token) return;
-    const res = await request(app).get('/users/stats')
-      .set('Authorization', `Bearer ${token}`);
-    expect(res.status).toBeDefined();
-  });
-
-  it('get permissions', async () => {
-    if (!token) return;
-    const res = await request(app).get('/users/permissions')
-      .set('Authorization', `Bearer ${token}`);
-    expect(res.status).toBeDefined();
-  });
-
-  it('admin get stats', async () => {
-    if (!token) return;
-    const res = await request(app).get('/admin/roles/stats')
-      .set('Authorization', `Bearer ${token}`);
-    expect(res.status).toBeDefined();
-  });
-
-  it('admin get permissions', async () => {
-    if (!token) return;
-    const res = await request(app).get('/admin/roles/permissions')
-      .set('Authorization', `Bearer ${token}`);
-    expect(res.status).toBeDefined();
-  });
-
-  it('unauthorized access', async () => {
-    const res = await request(app).get('/users');
-    expect([401, 403]).toContain(res.status);
-  });
-
-  it('full workflow', async () => {
-    let res = await request(app).post('/auth/login')
-      .send({ email: 'admin@ecotrack.dev', password: 'admin123' });
-    expect(res.status).toBeDefined();
-    const t = res.body?.token || res.body?.data?.token;
-    
-    res = await request(app).get('/users').set('Authorization', `Bearer ${t}`).query({ limit: 5 });
-    expect(res.status).toBeDefined();
-    
-    res = await request(app).get('/users/stats').set('Authorization', `Bearer ${t}`);
-    expect(res.status).toBeDefined();
+  it('exige une session pour accéder à la liste', async () => {
+    await request(app).get('/users').expect(401);
   });
 });

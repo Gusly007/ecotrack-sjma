@@ -1,7 +1,7 @@
 {
   "name": "service-gamifications",
   "version": "1.0.0",
-  "description": "Microservice de gamification (points, badges, défis)",
+  "description": "Microservice de gamification (points, badges, dÃ©fis)",
   "main": "index.js",
   "type": "module",
   "scripts": {

@@ -19,9 +19,12 @@ export const RoleRepository = {
     );
   },
   async getUserRoles(userId) {
+    // La table est `role` (colonne `name`, cf. migration 001) ; `user_role` est
+    // la table de liaison (cf. migration 003). On conserve l'alias `nom_role`
+    // dans la réponse pour ne pas changer le contrat de l'API.
     const result = await pool.query(
-      `SELECT r.id_role, r.nom_role 
-       FROM roles r
+      `SELECT r.id_role, r.name AS nom_role
+       FROM role r
        JOIN user_role ur ON r.id_role = ur.id_role
        WHERE ur.id_utilisateur = $1`,
       [userId]

@@ -8,9 +8,10 @@
     "dev": "nodemon index.js",
     "test": "jest --runInBand && node clean-report.js",
     "test:unit": "jest __tests__/unit --runInBand && node clean-report.js",
-    "test:integration": "jest __tests__/integration --runInBand --passWithNoTests && node clean-report.js",
-    "test:e2e": "jest __tests__/e2e --runInBand --passWithNoTests && node clean-report.js",
+    "test:integration": "jest __tests__/integration --runInBand && node clean-report.js",
+    "test:e2e": "jest __tests__/e2e --runInBand && node clean-report.js",
     "test:all": "jest --runInBand && node clean-report.js",
+    "test:unit:coverage": "jest __tests__/unit --runInBand --coverage --coverageReporters=json --coverageReporters=text-summary",
     "test:coverage": "jest __tests__/unit __tests__/integration --runInBand --coverage --coverageReporters=html --coverageReporters=text --passWithNoTests",
     "test:coverageAll": "jest --runInBand --coverage"
   },

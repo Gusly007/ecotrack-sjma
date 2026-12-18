@@ -185,6 +185,7 @@ jobs:
             --set-env-vars="\
           NODE_ENV=production,\
           FRONTEND_URL=https://gusly007.github.io,\
+          APP_URL=https://gusly007.github.io/ecotrack-sjma,\
           ALLOWED_ORIGINS=https://gusly007.github.io,\
           DATABASE_URL=${DATABASE_URL},\
           JWT_SECRET=${JWT_ACCESS},\

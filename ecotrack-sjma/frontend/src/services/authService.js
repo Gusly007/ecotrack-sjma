@@ -84,8 +84,8 @@ export const authService = {
     return response.data;
   },
 
-  async activateAccount({ email, token, newPassword }) {
-    const response = await api.post('/auth/activate', { email, token, newPassword });
+  async activateAccount({ token, newPassword }) {
+    const response = await api.post('/auth/activate', { token, newPassword });
     return response.data;
   },
 
