@@ -9,7 +9,7 @@ describe('Containers API Integration', () => {
       const res = await request(app)
         .get('/api/V1/containers')
         .set('Authorization', authToken);
-      expect([200, 500, 401]).toContain(res.status);
+      expect(res.status).toBe(200);
     });
 
     it('should support pagination', async () => {

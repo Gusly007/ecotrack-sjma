@@ -357,8 +357,6 @@ jobs:
           PGUSER: test_user
           PGPASSWORD: test_pass
           PGDATABASE: ecotrack_test
-          DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
-        continue-on-error: true
 
 
 
@@ -409,10 +407,20 @@ jobs:
         run: npm ci
         working-directory: ecotrack-sjma/services/service-containers
 
+      - name: 'Run Database Migrations'
+        working-directory: ecotrack-sjma/database
+        run: npm ci && npm run migrate
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: test_user
+          DB_PASSWORD: test_pass
+          DB_NAME: ecotrack_test
+          DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
+
       - name: 'Run E2E Tests (12 tests)'
         run: npm run test:e2e
         working-directory: ecotrack-sjma/services/service-containers
-        continue-on-error: true
         env:
           NODE_ENV: test
           PGHOST: localhost
@@ -420,7 +428,6 @@ jobs:
           PGUSER: test_user
           PGPASSWORD: test_pass
           PGDATABASE: ecotrack_test
-          DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
 
 
   # =========================================================================
@@ -663,7 +670,6 @@ jobs:
       - name: 'Run E2E tests'
         run: npm run test:e2e
         working-directory: ecotrack-sjma/services/service-iot
-        continue-on-error: true
         env:
           NODE_ENV: test
           DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
@@ -859,7 +865,6 @@ jobs:
       - name: 'Run E2E Tests (17 tests)'
         run: npm run test:e2e
         working-directory: ecotrack-sjma/services/service-analytics
-        continue-on-error: true
         env:
           NODE_ENV: test
           PGHOST: localhost
@@ -877,6 +882,8 @@ jobs:
   lint-mobile:
     name: 'Lint mobile - Agent et Citoyen'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
       - name: 'Checkout code'
@@ -907,6 +914,8 @@ jobs:
   test-frontend:
     name: 'Unit Tests - frontend'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     needs: [lint, lint-mobile]
 
     steps:
@@ -947,7 +956,8 @@ jobs:
       matrix:
         include:
           - service: service-containers
-            command: npm run test:integration -- --json --outputFile=reports/integration.json
+            # Le PostGIS local reçoit la connexion via PGHOST et PGPORT.
+            command: env -u DATABASE_URL npm run test:integration -- --json --outputFile=reports/integration.json
           - service: service-routes
             command: npm run test:integration -- --json --outputFile=reports/integration.json
           - service: service-iot
@@ -1050,12 +1060,22 @@ jobs:
         run: npm ci
         working-directory: ecotrack-sjma/services/service-containers
 
+      - name: 'Run Database Migrations'
+        working-directory: ecotrack-sjma/database
+        run: npm ci && npm run migrate
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: test_user
+          DB_PASSWORD: test_pass
+          DB_NAME: ecotrack_test
+          DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
+
       - name: 'Run e2e tests'
         run: |
           mkdir -p reports
           npm run test:e2e -- --json --outputFile=reports/e2e.json
         working-directory: ecotrack-sjma/services/service-containers
-        continue-on-error: true
         env:
           NODE_ENV: test
           PGHOST: localhost
@@ -1065,6 +1085,7 @@ jobs:
           PGDATABASE: ecotrack_test
 
       - name: 'Upload e2e reports'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: report-e2e-service-containers
@@ -1114,6 +1135,8 @@ jobs:
   test-routes-unit:
     name: 'Unit Tests - service-routes'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: 'Checkout code'
         uses: actions/checkout@v4
@@ -1158,6 +1181,8 @@ jobs:
   ci-contracts:
     name: 'CI - Contrats du workflow'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     needs: [lint, lint-mobile, test-routes-unit]
     steps:
       - uses: actions/checkout@v4
@@ -1172,6 +1197,7 @@ jobs:
   scrum13-gate:
     name: 'CI - Contrôles requis'
     runs-on: ubuntu-latest
+    permissions: {}
     if: ${{ always() }}
     needs: [lint, lint-mobile, test-routes-unit, test-routes-integration, test-routes-e2e, security-dast, ci-contracts]
     steps:
@@ -1692,7 +1718,6 @@ jobs:
         env:
           NODE_ENV: test
           GAMIFICATIONS_DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
-        continue-on-error: true
 
 
   # =========================================================================
@@ -1744,7 +1769,6 @@ jobs:
       - name: 'Run E2E Tests'
         run: npm run test:e2e
         working-directory: ecotrack-sjma/services/service-gamifications
-        continue-on-error: true
         env:
           NODE_ENV: test
           GAMIFICATIONS_DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
@@ -2232,6 +2256,8 @@ jobs:
   collect-reports:
     name: 'Collect All Reports'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     if: always()
     needs: [test, test-containers, test-gamifications, test-iot, test-analytics, test-routes-unit, test-api-gateway, test-frontend]
 
