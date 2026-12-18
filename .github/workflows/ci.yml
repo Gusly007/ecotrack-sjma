@@ -127,7 +127,18 @@ jobs:
           echo "Checking Jest installation..."
           npx jest --version
           echo "Jest version verified ✓"
-      
+
+      # Applique le schéma à la base de test avant les tests d'intégration.
+      # Sans ça, la base `ecotrack_test` est vide : les tests touchant la DB
+      # échouent en 500 (relation "utilisateur" does not exist).
+      - name: 'Migrer la base de test'
+        working-directory: ecotrack-sjma/database
+        run: |
+          npm ci
+          npx node-pg-migrate up -f migrate.config.cjs --no-lock
+        env:
+          DATABASE_URL: postgresql://test_user:test_pass@localhost:5432/ecotrack_test
+
       # Lance Jest avec couverture
       - name: 'Run Jest tests'
         shell: bash
