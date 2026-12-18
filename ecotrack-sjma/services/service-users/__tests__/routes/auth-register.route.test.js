@@ -18,6 +18,11 @@ jest.mock('../../src/controllers/mfaController.js', () => ({
   disable: jest.fn(),
   completeSetupAndLogin: jest.fn(),
   loginWithMfa: jest.fn(),
+  // Tous les handlers référencés par src/routes/auth.js doivent exister ici :
+  // sinon Express refuse de déclarer la route et le fichier plante au chargement.
+  resendBackupCodes: jest.fn(),
+  requestRecovery: jest.fn(),
+  verifyRecovery: jest.fn(),
 }));
 jest.mock('../../src/config/rateLimit.js', () => {
   const passthrough = (req, res, next) => next();

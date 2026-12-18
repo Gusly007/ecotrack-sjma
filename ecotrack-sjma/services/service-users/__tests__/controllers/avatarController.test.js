@@ -1,3 +1,4 @@
+import path from 'path';
 import * as avatarService from '../../src/services/avatarService.js';
 import pool from '../../src/config/database.js';
 import fs from 'fs/promises';
@@ -117,7 +118,8 @@ describe('Avatar Controller', () => {
       uploadAvatar(req, res, jest.fn());
       await flushPromises();
 
-      expect(fs.unlink).toHaveBeenCalledWith('storage/temp/small.png');
+      // Le contrôleur supprime le fichier temporaire via son chemin absolu.
+      expect(fs.unlink).toHaveBeenCalledWith(path.resolve('storage/temp/small.png'));
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith({ error: 'Image must be at least 100x100 pixels' });
       expect(avatarService.deleteOldAvatars).not.toHaveBeenCalled();
