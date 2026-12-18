@@ -1,4 +1,4 @@
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID } = require('crypto');
 const { containerCreateSchema, containerUpdateSchema, validateSchema } = require('../validators/container.validator');
 
 /**
@@ -25,7 +25,7 @@ class ContainerRepository {
 
     while (attempts < maxAttempts) {
       // Génération d'un UID basé sur UUID v4 (cryptographiquement sécurisé)
-      const randomPart = uuidv4()
+      const randomPart = randomUUID()
         .replace(/-/g, '')           // Supprime les tirets
         .substring(0, 12)            // Prend les 12 premiers caractères
         .toUpperCase();              // Convertit en majuscules
