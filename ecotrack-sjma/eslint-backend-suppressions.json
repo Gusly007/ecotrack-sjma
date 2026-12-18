@@ -201,7 +201,7 @@
   },
   "services/service-users/src/services/authService.js": {
     "no-unused-vars": {
-      "count": 7
+      "count": 6
     }
   },
   "services/service-users/src/services/avatarService.js": {
