@@ -101,6 +101,10 @@ describe('V2-002 / jeton pré-MFA', () => {
 
   beforeAll(() => {
     process.env.JWT_SECRET = process.env.JWT_SECRET || 'test_secret_v2_002';
+    // Les routes qui délivrent une session signent aussi un refresh token :
+    // sans ce secret (absent en CI, fourni en local par le .env), elles
+    // répondent 500.
+    process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'test_refresh_secret_v2_002';
     app = buildApp();
   });
 
