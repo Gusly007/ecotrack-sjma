@@ -92,9 +92,10 @@ jobs:
     needs: lint
     
     services:
-      # Service PostgreSQL utilisé durant les tests
+      # Service PostgreSQL utilisé durant les tests. Image PostGIS obligatoire :
+      # la migration 002 exécute CREATE EXTENSION postgis.
       postgres:
-        image: postgres:16-alpine
+        image: postgis/postgis:16-3.4-alpine
         env:
           POSTGRES_USER: test_user
           POSTGRES_PASSWORD: test_pass
