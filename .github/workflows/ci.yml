@@ -2419,7 +2419,7 @@ jobs:
       # Hors PR : push vers ghcr.io avec retry réseau.
       - name: 'Build image (PR, sans push)'
         if: github.event_name == 'pull_request'
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: ./ecotrack-sjma/services/${{ matrix.service }}
           push: false
@@ -2431,7 +2431,7 @@ jobs:
 
       - name: 'Build and push Docker image'
         if: github.event_name != 'pull_request'
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: ./ecotrack-sjma/services/${{ matrix.service }}
           push: true
@@ -2492,7 +2492,7 @@ jobs:
       
       # Build localement l'image (sans push)
       - name: 'Build Docker image'
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: ./ecotrack-sjma/services/${{ matrix.service }}
           load: true
